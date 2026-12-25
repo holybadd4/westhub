@@ -1625,17 +1625,24 @@ function Movement.installCameraNoclip(context)
 		if not module then return nil end
 
 		if type(environment.getgc) == "function" then
-			local source = module:GetFullName()
-			for _, callback in ipairs(environment.getgc(false)) do
-				if type(callback) ~= "function" or type(environment.islclosure) == "function" and not environment.islclosure(callback) then
-					continue
-				end
+			local okGc, callbacks = pcall(environment.getgc, false)
+			if not okGc or type(callbacks) ~= "table" then
+				okGc, callbacks = pcall(environment.getgc)
+			end
+			local debugInfo = environment.debug and environment.debug.info
+			if okGc and type(callbacks) == "table" and type(debugInfo) == "function" then
+				local source = module:GetFullName()
+				for _, callback in ipairs(callbacks) do
+					if type(callback) ~= "function" or type(environment.islclosure) == "function" and not environment.islclosure(callback) then
+						continue
+					end
 
-				local ok, path, arguments = pcall(environment.debug.info, callback, "sa")
-				if ok and type(path) == "string" and (path == source or path:sub(-#module.Name - 1) == "." .. module.Name)
-					and arguments == 3 then
-					local name = environment.debug.info(callback, "n")
-					if not name or name == "" or string.lower(name) == "popper" then return callback end
+					local ok, path, arguments = pcall(debugInfo, callback, "sa")
+					if ok and type(path) == "string" and (path == source or path:sub(-#module.Name - 1) == "." .. module.Name)
+						and arguments == 3 then
+						local nameOk, name = pcall(debugInfo, callback, "n")
+						if not nameOk or type(name) ~= "string" or name == "" or string.lower(name) == "popper" then return callback end
+					end
 				end
 			end
 		end
