@@ -1,7 +1,13 @@
 FovSettings = {}
 
 function FovSettings.initialize(configuration)
-	local selocalttings = configuration.sheriff.fov
+	if type(configuration) ~= "table" then
+		return {}
+	end
+	if type(configuration.sheriff) ~= "table" then
+		configuration.sheriff = {}
+	end
+	local settings = configuration.sheriff.fov
 	if type(settings) ~= "table" then
 		settings = {}
 		configuration.sheriff.fov = settings
@@ -66,7 +72,7 @@ function FovSettings.formatSize(environment, value)
 	local numeric = environment.tonumber(value)
 
 	if numeric and numeric >= 1500 then
-		return "в€ћ"
+		return "∞"
 	end
 
 	numeric = environment.tonumber(value) or 0
@@ -1505,6 +1511,29 @@ function Movement.install(context)
 		Callback = function(enabled) settings.infJump = not not enabled end,
 		OnBind = function(key) settings.infJumpKey = key and key.Name or "" end,
 	})
+	-- Anti-Fling: stop extreme physics impulses affecting the local character.
+	-- Normal movement is left untouched; the guard only reacts to abnormal speeds/spin.
+	local function guardFling()
+		if not settings.antiFling then return end
+		local character = context.player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or not humanoid or humanoid.Health <= 0 then return end
+		local ok, linear, angular = pcall(function()
+			return root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
+		end)
+		if not ok then return end
+		if linear.Magnitude > 120 or angular.Magnitude > 100 then
+			pcall(function()
+				root.AssemblyLinearVelocity = environment.Vector3.new(0, 0, 0)
+				root.AssemblyAngularVelocity = environment.Vector3.new(0, 0, 0)
+			end)
+		end
+	end
+	if context.runService then
+		context.connect(context.runService.Heartbeat, guardFling)
+	end
+
 	section:Toggle({
 		Text = "Anti-Fling", Default = context.defaults.antiFling,
 		Callback = function(enabled) settings.antiFling = not not enabled end,
@@ -7360,7 +7389,7 @@ function GunFeature.installAuto(context)
 				Default = tonumber(settings.agDist) or 1000, Decimals = 0,
 				Display = function(value)
 					value = tonumber(value) or 0
-					return value >= 1000 and "в€ћ" or tostring(math.floor(value))
+					return value >= 1000 and "∞" or tostring(math.floor(value))
 				end,
 				Callback = function(value) settings.agDist = value end})
 		end})
@@ -8168,7 +8197,7 @@ function ServerIdentity.MapVote.panel(state)
 		return object
 	end
 	local stop = button(context.translation.tr("Stop"), -88, 46, function() state.stop = true end)
-	button("в€’", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
+	button("−", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
 	button("+", -10, 20, function() ServerIdentity.MapVote.changeCount(state, 1) end)
 	local count = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = vector.new(1, 0), Position = dimension.new(1, -30, 0, 7),
 		Size = dimension.fromOffset(30, 22), Text = tostring(state.cfg.count), Font = environment.Enum.Font.GothamBold, TextSize = 11,
@@ -51879,7 +51908,7 @@ function PulseApplication.create(environment, parent, versions)
 	local stopCameraNoclip = Movement.installCameraNoclip({environment = environment, configuration = settings,
 		defaults = defaults, section = main, player = players.LocalPlayer})
 	Movement.install({environment = environment, configuration = settings, defaults = defaults,
-		section = main, connect = connect, inputService = inputService, player = players.LocalPlayer})
+		section = main, connect = connect, inputService = inputService, runService = runService, player = players.LocalPlayer})
 	local stopAntiCoin = Movement.installAntiCoin({environment = environment, section = main, player = players.LocalPlayer,
 		workspace = workspace, storage = game:GetService("ReplicatedStorage"), window = window, translation = translation,
 		connect = connect, isAlive = function() return not window.Destroyed end})
