@@ -31400,27 +31400,6 @@ function WeaponSkins.withRealOwned(state, callback, ...)
 	return table.unpack(result, 2, result.n)
 end
 
-function WeaponSkins.scrubTrade(state)
-	local inventory = state.tradeModule and state.tradeModule.TradeInventory
-	local groups = type(inventory) == "table" and type(inventory.Data) == "table" and inventory.Data.Weapons
-	if type(groups) ~= "table" then return end
-	local spawned = state.context.environment.getgenv().__pulseSpawned or {}
-	local owned = state.profile.Weapons and state.profile.Weapons.Owned or {}
-	for _, group in groups do
-		if type(group) ~= "table" then continue end
-		for key, item in group do
-			if not spawned[key] then continue end
-			local amount = type(owned[key]) == "number" and owned[key] - spawned[key] or nil
-			if not amount or amount <= 0 then
-				if type(item) == "table" and item.Frame then pcall(function() item.Frame:Destroy() end) end
-				group[key] = nil
-				continue
-			end
-			if type(item) == "table" then item.Amount = amount end
-		end
-	end
-end
-
 local InventoryChanger = {}
 
 function InventoryChanger.connect(changer, signal, callback)
@@ -31869,11 +31848,6 @@ function WeaponSkins.installInventory(state)
 	local inventoryOk, inventory = pcall(environment.require, inventoryModule)
 	local itemOk, item = pcall(environment.require, itemModule)
 	if not state.alive or not inventoryOk or not itemOk or type(inventory) ~= "table" or type(item) ~= "table" then return end
-	local tradeModule = modules:FindFirstChild("TradeModule")
-	if tradeModule then
-		local ok, trade = pcall(environment.require, tradeModule)
-		if ok and type(trade) == "table" then state.tradeModule = trade end
-	end
 	local globals = environment.getgenv()
 	local originals = globals.__pulseInvOrig
 	if type(originals) ~= "table" or originals.mod ~= inventory then
@@ -31909,7 +31883,6 @@ function WeaponSkins.installInventory(state)
 		pcall(InventoryChanger.paintInventory, changer)
 		pcall(InventoryChanger.paint, changer)
 	end
-	state.scrubTrade = function() WeaponSkins.scrubTrade(state) end
 	if type(originals.ceb) == "function" then
 		wrappers.ConnectEquipButtons = function(...)
 			if state.alive then pcall(InventoryChanger.bindInventory, changer) end
@@ -31959,7 +31932,6 @@ function WeaponSkins.installInventory(state)
 			end)
 		end)
 	end
-	pcall(WeaponSkins.scrubTrade, state)
 end
 
 function WeaponSkins.load(state)
