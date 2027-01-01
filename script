@@ -4145,10 +4145,18 @@ end
 function RoleData.refresh(context)
 	local state = context.state
 	local source = RoleData.source(context)
+	state.rawLocalRole, state.rawLocalAt = nil, nil
 
 	if source then
 		local ok, roles = context.environment.pcall(function() return source.GetLatestPlayerData() end)
 		if ok and type(roles) == "table" then
+			-- Preserve the actual round data before any client-side reconciliation.
+			local localPlayer = context.players.LocalPlayer
+			local raw = localPlayer and roles[localPlayer.Name]
+			if type(raw) == "table" then
+				state.rawLocalRole = {Role = raw.Role, Dead = raw.Dead == true, Killed = raw.Killed == true}
+				state.rawLocalAt = context.environment.os.clock()
+			end
 			local reconciled = nil
 			local function copiedEntry(name)
 				if not reconciled then
@@ -22092,7 +22100,8 @@ function FarmState.create(context)
 	local state = {enabled = false, round = false, active = false, session = 0, total = 0, rate = 0,
 		respawnOnFull = false, antiFling = false, avoidMurder = false, autoFling = false, killAura = true,
 		pickGun = true, shootOnFull = true, collected = {}, full = {}, skipped = {}, containers = {}, containersAt = 0,
-		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false}
+		bagItems = {}, bagAt = 0, coinsStarted = 0, knownRound = false, forcedFull = false,
+		deadThisRound = false, roundEnded = false, hadActiveLife = false}
 	local environment = context.environment
 	pcall(function()
 		if not environment.isfile or not environment.readfile or not environment.isfile("PulseFarmMM2_config.json") then return end
@@ -22114,8 +22123,12 @@ function FarmState.save(context, state)
 end
 
 function FarmState.roundStart(state, now, coinsStarted)
+	local newRound = not coinsStarted or not state.round or state.roundEnded
+	if newRound then
+		state.deadThisRound, state.roundEnded, state.hadActiveLife = false, false, false
+		state.collected, state.active = {}, false
+	end
 	state.round, state.skipped = true, {}
-	if not coinsStarted then state.collected = {} end
 	table.clear(state.full)
 	state.forcedFull, state.coinsStarted, state.knownRound = false, coinsStarted and now or 0, true
 	if not coinsStarted then state.active = false end
@@ -22123,6 +22136,59 @@ end
 
 function FarmState.roundEnd(state)
 	state.round, state.active, state.collected, state.forcedFull, state.coinsStarted = false, false, {}, false, 0
+	state.roundEnded, state.hadActiveLife = true, false
+end
+
+function FarmState.trackLife(state, character, humanoid)
+	if state.lifeCharacter ~= character then
+		if state.lifeCharacter and state.round and state.hadActiveLife then
+			state.deadThisRound = true
+		end
+		state.lifeCharacter = character
+	end
+	if state.round and state.hadActiveLife and humanoid and humanoid.Health <= 0 then
+		state.deadThisRound = true
+	end
+end
+
+-- Use the actual, oriented lobby bounds (not the broad role-cache estimate).
+-- Unknown geometry is not treated as proof that a player is outside the lobby.
+function FarmState.lobbyStatus(context, state, root, now)
+	if not root then return false, false end
+	if not state.lobbyBounds or now - (state.lobbyBoundsAt or 0) > 1 then
+		state.lobbyBoundsAt, state.lobbyBounds = now, {}
+		for _, name in ipairs({"Lobby", "RegularLobby"}) do
+			local model = context.workspace:FindFirstChild(name)
+			if model and model:IsA("Model") then
+				local ok, cf, size = pcall(model.GetBoundingBox, model)
+				if ok and cf and size then table.insert(state.lobbyBounds, {model, cf, size}) end
+			end
+		end
+	end
+	local known = false
+	for _, bounds in ipairs(state.lobbyBounds) do
+		if bounds[1].Parent then
+			local ok, inside = pcall(function()
+				local localPosition = bounds[2]:PointToObjectSpace(root.Position)
+				local size = bounds[3]
+				return math.abs(localPosition.X) <= size.X / 2 + 3
+					and math.abs(localPosition.Y) <= size.Y / 2 + 8
+					and math.abs(localPosition.Z) <= size.Z / 2 + 3
+			end)
+			if ok then
+				known = true
+				if inside then return true, true end
+			end
+		end
+	end
+	return false, known
+end
+
+function FarmState.reportedDead(context, now)
+	local cache = context.roleState
+	local raw = cache and cache.rawLocalRole
+	if not raw or not cache.rawLocalAt or now - cache.rawLocalAt > 2 then return false end
+	return not FARM_ROLES[tostring(raw.Role)] and (raw.Dead == true or raw.Killed == true)
 end
 
 function FarmState.coinCollected(state, now, kind, count, maximum)
@@ -22225,21 +22291,27 @@ end
 function FarmState.canFarm(context, state, roles)
 	if context.environment.getgenv().__pulseRoleFarmHold then return false, "role_farm_hold" end
 	if type(roles) ~= "table" then return false, "roles_unavailable" end
+	local character = context.player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local now = context.environment.os.clock()
+	local insideLobby, knownLobby = FarmState.lobbyStatus(context, state, root, now)
+	if insideLobby then return false, "in_lobby" end
+	if state.roundEnded then return false, "round_ended" end
+	local fast = context.configuration.farm.method == "Fast"
+	if fast and (state.deadThisRound or FarmState.reportedDead(context, now)) then
+		return false, "dead_this_round"
+	end
 	local role = roles[context.player.Name]
 	if type(role) ~= "table" or not role.Role then
 		if type(role) == "table" and (role.Dead == true or role.Killed == true) then return false, "role_dead" end
-		local character = context.player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local fast = context.configuration.farm.method == "Fast"
-		if fast and state.round and state.coinsStarted > 0 and humanoid and humanoid.Health > 0
-			and FarmState.activeBag(context, state) then
+		if fast and knownLobby and state.round and state.coinsStarted > 0
+			and humanoid and humanoid.Health > 0 and FarmState.activeBag(context, state) then
 			return true, "active_bag_role_pending"
 		end
 		return false, "missing_role"
 	end
 	if role.Dead ~= true and role.Killed ~= true then return true, "role_active" end
-	local character = context.player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local aliveEventRole = FARM_ROLES[tostring(role.Role)] == true and humanoid ~= nil and humanoid.Health > 0
 	return aliveEventRole, aliveEventRole and "event_role_active" or "role_dead"
 end
@@ -23199,6 +23271,23 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local alive = humanoid and humanoid.Health > 0
+	FarmState.trackLife(state, character, humanoid)
+	local inLobby = FarmState.lobbyStatus(context, state, root, now)
+	local fast = context.configuration.farm.method == "Fast"
+	local deadRound = fast and (state.deadThisRound or FarmState.reportedDead(context, now))
+	-- Stop before touching velocity or selecting a target, including the first
+	-- frame after death/respawn, rather than waiting for the role-cache refresh.
+	if inLobby or state.roundEnded or deadRound or not alive then
+		local wasMoving = state.active or motion.phase ~= "idle"
+		state.active, motion.cfLost = false, nil
+		motion.blockReason = inLobby and "in_lobby" or state.roundEnded and "round_ended"
+			or deadRound and "dead_this_round" or "character_not_alive"
+		if wasMoving then
+			FarmMotion.reset(context, motion, character)
+			FarmRuntime.resetMotion(motion)
+		end
+		return
+	end
 	if now - runtime.roundAt >= 0.5 then
 		runtime.roundAt = now
 		for _, container in FarmState.containers(context, state, now) do
@@ -23216,6 +23305,7 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 			state.active, motion.blockReason = false, "roles_error"
 		else
 			state.active, motion.blockReason = FarmState.canFarm(context, state, roles)
+			if state.active then state.hadActiveLife = true end
 		end
 	end
 	if state.enabled and state.round and alive and not state.active and motion.phase ~= "idle" then
@@ -52051,7 +52141,7 @@ function PulseApplication.create(environment, parent, versions)
 	local connections = {}
 	local context = {translator = translation, layout = layout, icons = {}, config = settings.ctrl,
 		defaults = {}, setters = {}, applyHooks = {}, applyState = {}}
-	local roles = RoleData.create({environment = environment, storage = game:GetService("ReplicatedStorage"), players = players})
+	local roles, roleState = RoleData.create({environment = environment, storage = game:GetService("ReplicatedStorage"), players = players})
 	local function connect(signal, callback)
 		local connection = signal:Connect(callback)
 		table.insert(connections, connection)
@@ -52216,7 +52306,7 @@ function PulseApplication.create(environment, parent, versions)
 	local farm = PulseTab.create(environment, hub, "Auto Farm", "shopping-cart", context)
 	farm:Sub("Coin")
 	local farmContext = {environment = environment, configuration = settings, section = farm, translation = translation,
-		workspace = workspace, players = players, player = players.LocalPlayer, roles = roles, drops = gunDrops,
+		workspace = workspace, players = players, player = players.LocalPlayer, roles = roles, roleState = roleState, drops = gunDrops,
 		collection = game:GetService("CollectionService"), storage = game:GetService("ReplicatedStorage"), http = http,
 		guiService = game:GetService("GuiService"), coreGui = game:GetService("CoreGui"), teleport = game:GetService("TeleportService"),
 		runService = runService, connect = connect, isAlive = function() return not window.Destroyed end}
