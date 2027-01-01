@@ -149,7 +149,7 @@ function Layout.create()
 				{key = "Auras", label = "Auras", Columns = 1},
 				{key = "Skins", label = "Skins", Columns = 1},
 			}},
-			{name = "Farm", icon = "coins", group = "Economy", desc = "Auto farm, session stats and trading", subs = {
+			{name = "Farm", icon = "coins", group = "Economy", desc = "Auto Farm and session stats", subs = {
 				{key = "Coin", label = "Coin"},
 				{key = "Role", label = "Role"},
 			}},
@@ -321,7 +321,7 @@ function Layout.create()
 		["Your HWID"] = "fingerprint",
 	}
 	local defaults = {
-		accent = "8bdcff",
+		accent = "3d9bff",
 		autoFit = true,
 		base = "Winter",
 		bgIntensity = 1.13,
@@ -334,7 +334,7 @@ function Layout.create()
 		menuKey = "LeftControl",
 		motion = true,
 		opacity = 0.66,
-		radius = 0.45,
+		radius = 2,
 		scale = 0.74,
 		sidebarCollapsed = false,
 		sidebarWidth = 199,
@@ -394,7 +394,8 @@ function WinterDecor.install(environment, window)
 	local ok, err = pcall(function()
 		local root = window and window.Root
 		local shell = window and window.Win
-		if not root then return end
+		local backdrop = window and window.Backdrop
+		if not root or not backdrop then return end
 
 		local Instance = environment.Instance
 		local Color3 = environment.Color3
@@ -403,6 +404,14 @@ function WinterDecor.install(environment, window)
 		local mathLib = environment.math
 		local random = mathLib.random
 		local flakes = {}
+		local snow = Instance.new("Frame")
+		snow.Name = "WestHubSnow"
+		snow.BackgroundTransparency = 1
+		snow.Size = UDim2.fromScale(1, 1)
+		snow.ClipsDescendants = true
+		snow.Active = false
+		snow.ZIndex = 1
+		snow.Parent = backdrop
 
 		local snowColors = {
 			Color3.fromRGB(235, 249, 255),
@@ -445,15 +454,19 @@ function WinterDecor.install(environment, window)
 				line(holder, "Arm" .. axis, size * 0.88, math.max(1.5, size * 0.055),
 					angle, 0, 0, color, transparency)
 
-				-- Two short branches on each arm, near both outer tips.
-				for _, direction in ipairs({-1, 1}) do
-					local radians = mathLib.rad(angle)
-					local radius = size * 0.25 * direction
-					local bx = mathLib.cos(radians) * radius
-					local by = mathLib.sin(radians) * radius
-					line(holder, "Branch" .. axis .. "_" .. direction,
-						size * 0.30, math.max(1.2, size * 0.042),
-						angle + direction * 45, bx, by, color, transparency)
+				-- Mirror the forks on both ends so the silhouette survives scaling.
+				for _, direction in ipairs({0, 180}) do
+					local arm = angle + direction
+					local radians = mathLib.rad(arm)
+					local bx = mathLib.cos(radians) * size * 0.24
+					local by = mathLib.sin(radians) * size * 0.24
+					local length = size * 0.18
+					for _, tilt in ipairs({-45, 45}) do
+						local branch = mathLib.rad(arm + tilt)
+						line(holder, "Branch", length, mathLib.max(1.2, size * 0.045), arm + tilt,
+							bx + mathLib.cos(branch) * length / 2, by + mathLib.sin(branch) * length / 2,
+							color, transparency)
+					end
 				end
 			end
 
@@ -473,12 +486,12 @@ function WinterDecor.install(environment, window)
 			return holder
 		end
 
-		-- Larger, brighter crystals so they read as snowflakes rather than pixels.
+		-- Keep snow below all panels and controls.
 		for index = 1, 26 do
 			local color = snowColors[(index - 1) % #snowColors + 1]
-			local size = random(22, 36)
-			local holder = makeCrystal(root, "WestHubSnowCrystal" .. index,
-				size, color, 0.06 + random() * 0.20, 2)
+			local size = random(18, 30)
+			local holder = makeCrystal(snow, "WestHubSnowCrystal" .. index,
+				size, color, 0.21 + random() * 0.22, 2)
 
 			local x = random() * 0.96 + 0.02
 			local y = random()
@@ -497,11 +510,11 @@ function WinterDecor.install(environment, window)
 
 		-- Four larger static crystal details replace text-based corner ornaments.
 		local cornerSpecs = {
-			{0.035, 0.075, 24}, {0.965, 0.075, 24},
-			{0.035, 0.925, 20}, {0.965, 0.925, 20},
+			{0.035, 0.075, 20}, {0.965, 0.075, 20},
+			{0.035, 0.925, 17}, {0.965, 0.925, 17},
 		}
 		for index, spec in ipairs(cornerSpecs) do
-			local crystal = makeCrystal(root, "WestHubCornerCrystal" .. index,
+			local crystal = makeCrystal(snow, "WestHubCornerCrystal" .. index,
 				spec[3], Color3.fromRGB(190, 231, 255), 0.22, 3)
 			crystal.Position = UDim2.fromScale(spec[1], spec[2])
 		end
@@ -509,10 +522,12 @@ function WinterDecor.install(environment, window)
 		local runService = environment.game:GetService("RunService")
 		local snowConnection
 		snowConnection = runService.RenderStepped:Connect(function(delta)
-			if not root.Parent then
+			if not root.Parent or not snow.Parent or window.Destroyed then
 				if snowConnection then snowConnection:Disconnect() end
 				return
 			end
+
+			if not root.Visible then return end
 
 			for _, flake in ipairs(flakes) do
 				local object = flake.object
@@ -533,8 +548,8 @@ function WinterDecor.install(environment, window)
 
 		if shell then
 			local rim = Instance.new("UIStroke")
-			rim.Name = "WestHubArcticRim"
-			rim.Color = Color3.fromRGB(125, 211, 255)
+			rim.Name = "WestHubWinterRim"
+			rim.Color = Color3.fromRGB(255, 255, 255)
 			rim.Thickness = 1.15
 			rim.Transparency = 0.48
 			rim.Parent = shell
@@ -542,7 +557,7 @@ function WinterDecor.install(environment, window)
 			local gradient = Instance.new("UIGradient")
 			gradient.Name = "WestHubAuroraRim"
 			gradient.Color = environment.ColorSequence.new({
-				environment.ColorSequenceKeypoint.new(0, Color3.fromRGB(91, 174, 255)),
+				environment.ColorSequenceKeypoint.new(0, Color3.fromRGB(61, 155, 255)),
 				environment.ColorSequenceKeypoint.new(0.5, Color3.fromRGB(232, 249, 255)),
 				environment.ColorSequenceKeypoint.new(1, Color3.fromRGB(126, 158, 255)),
 			})
@@ -558,7 +573,7 @@ function WinterDecor.install(environment, window)
 		glow.Size = UDim2.new(1, -2, 0, 3)
 		glow.ZIndex = 1
 		glow.Active = false
-		glow.Parent = root
+		glow.Parent = backdrop
 
 		local glowGradient = Instance.new("UIGradient")
 		glowGradient.Color = environment.ColorSequence.new({
@@ -588,11 +603,11 @@ function westWindow.create(environment, nova, layout, parent)
 	end
 
 	local window = nova:CreateWindow({
-		Title = "West Hub", Subtitle = "ARCTIC WINTER EDITION  |  Murder Mystery 2", Footer = "FROST / 2027", Initial = "W",
+		Title = "West Hub", Subtitle = "Murder Mystery 2", Footer = "v1.1", Initial = "W",
 		GuiName = "WestMM2Hub", Parent = parent, Logo = logoAsset,
-		LogoGlow = environment.Color3.fromRGB(105, 207, 255), Accent = environment.Color3.fromRGB(116, 207, 255),
+		LogoGlow = nova.Theme.Presets.Ocean, Accent = nova.Theme.Presets.Ocean,
 		Size = environment.Vector2.new(812, 584), Key = environment.Enum.KeyCode.LeftControl,
-		SidebarWidth = 208, Scale = 0.86, Density = "Compact", SearchText = "Поиск", Blur = true,
+		SidebarWidth = 208, Scale = 0.86, Density = "Compact", SearchText = "Search", Blur = true,
 		StateDefaults = layout.NOVA_DEFAULTS,
 	})
 	local tabs = Layout.createTabs(window, layout)
@@ -1219,8 +1234,7 @@ function westTab.create(environment, hub, name, icon, context)
 			frame.Visible, container.Visible = true, true
 			local card = environment.Instance.new("Frame")
 			card.Name, card.LayoutOrder, card.BorderSizePixel = "Card", grid._count, 0
-			local corner = environment.Instance.new("UICorner")
-			corner.CornerRadius, corner.Parent = environment.UDim.new(0, 9), card
+			nova.U.corner(card, 9)
 			local stroke = environment.Instance.new("UIStroke")
 			stroke.ApplyStrokeMode, stroke.Thickness, stroke.Transparency, stroke.Parent = environment.Enum.ApplyStrokeMode.Border, 1, 0.93, card
 			local padding = environment.Instance.new("UIPadding")
@@ -1229,6 +1243,9 @@ function westTab.create(environment, hub, name, icon, context)
 			local label = environment.Instance.new("TextLabel")
 			label.Name, label.BackgroundTransparency, label.Size = "Name", 1, environment.UDim2.new(1, 0, 0, 15)
 			label.FontFace, label.TextSize, label.TextXAlignment, label.TextTruncate = nova.Font.Medium(), 12, environment.Enum.TextXAlignment.Left, environment.Enum.TextTruncate.AtEnd
+			label.TextScaled = true
+			local labelSize = environment.Instance.new("UITextSizeConstraint")
+			labelSize.MinTextSize, labelSize.MaxTextSize, labelSize.Parent = 10, 13, label
 			label.Text, label.Parent = tostring(options.Name or ""), card
 			local value = environment.Instance.new("TextLabel")
 			value.Name, value.BackgroundTransparency, value.AnchorPoint = "Value", 1, environment.Vector2.new(0, 1)
@@ -1241,7 +1258,10 @@ function westTab.create(environment, hub, name, icon, context)
 			nova.Theme.bind(card, "BackgroundColor3", "Surface2")
 			nova.Theme.bind(stroke, "Color", "Glass")
 			nova.Theme.bind(label, "TextColor3", "Muted")
-			if hub.Slate and hub.Slate.Theme then hub.Slate.Theme.bind(value, "TextColor3", options.Tone or "Accent") end
+			nova.Theme.bind(value, "TextColor3", function(tokens)
+				local tone = tokens[options.Tone or "Accent"] or tokens.Text
+				return tone:Lerp(tokens.Text, 0.38)
+			end)
 			environment.pcall(function() translator.bind(label, options.Name) end)
 			return {card = card, big = value, name = label, Set = function(_, nextValue) value.Text = tostring(nextValue) end}
 		end
@@ -3232,7 +3252,7 @@ function Movement.installWallHop(context)
 		Settings = function()
 			context.section:Dropdown({Text = "Hop Mode", Options = {{code = "Press", label = "Press"}, {code = "Hold", label = "Hold"}},
 				Default = "Press", Callback = function(value) if value == "Press" or value == "Hold" then state.mode = value end end})
-			context.section:Slider({Text = "Flick Angle", Min = 30, Max = 180, Default = 90, Decimals = 0, Suffix = "В°",
+			context.section:Slider({Text = "Flick Angle", Min = 30, Max = 180, Default = 90, Decimals = 0, Suffix = "°",
 				Callback = function(value) state.angle = tonumber(value) or 90 end})
 			context.section:Toggle({Text = "Camera Flick", Default = false, Callback = function(value) state.camFlick = not not value end})
 		end})
@@ -8401,13 +8421,28 @@ function ServerIdentity.MapVote.priorityRow(state, parent, map)
 		Size = environment.UDim2.new(1, -168, 1, 0), Text = map.name, Font = enum.Font.GothamSemibold, TextSize = 12,
 		TextXAlignment = enum.TextXAlignment.Left, TextTruncate = enum.TextTruncate.AtEnd,
 		TextColor3 = environment.Color3.new(1, 1, 1), ZIndex = 4}, row)
-	local function button(text, offset, callback)
-		local object = create("TextButton", {AnchorPoint = environment.Vector2.new(1, 0.5),
-			Position = environment.UDim2.new(1, offset, 0.5, 0), Size = environment.UDim2.fromOffset(20, 24),
-			Text = text, Font = enum.Font.GothamBold, TextSize = 14, BackgroundTransparency = 1,
-			TextColor3 = environment.Color3.fromRGB(170, 175, 188), ZIndex = 5}, row)
+	local theme = context.nova.Theme
+	theme.bind(row, "BackgroundColor3", "Surface2")
+	theme.bind(rank, "TextColor3", "Accent")
+	theme.bind(label, "TextColor3", "Text")
+	local function button(name, offset, callback)
+		local object = create("TextButton", {Name = name, AnchorPoint = environment.Vector2.new(1, 0.5),
+			Position = environment.UDim2.new(1, offset, 0.5, 0), Size = environment.UDim2.fromOffset(24, 28),
+			Text = "", BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 5}, row)
 		context.connect(object.MouseButton1Click, callback)
 		return object
+	end
+	local function chevron(parent, direction)
+		local strokes = {}
+		for _, side in ipairs({-1, 1}) do
+			local bar = create("Frame", {Name = "Stroke", AnchorPoint = environment.Vector2.new(0.5, 0.5),
+				Position = environment.UDim2.new(0.5, side * 3, 0.5, 0), Size = environment.UDim2.fromOffset(10, 2),
+				Rotation = -direction * side * 42, Active = false, BorderSizePixel = 0, ZIndex = 6}, parent)
+			theme.bind(bar, "BackgroundColor3", "Text")
+			context.corner(bar, 1)
+			table.insert(strokes, bar)
+		end
+		return strokes
 	end
 	local function move(delta)
 		local order = state.cfg.order
@@ -8417,13 +8452,24 @@ function ServerIdentity.MapVote.priorityRow(state, parent, map)
 		order[index], order[target] = order[target], order[index]
 		ServerIdentity.MapVote.renderPriority(state)
 	end
-	local up = button("в†‘", -64, function() move(-1) end)
-	local down = button("в†“", -42, function() move(1) end)
-	local toggle = button("", -8, function()
+	local up = chevron(button("Up", -58, function() move(-1) end), -1)
+	local down = chevron(button("Down", -32, function() move(1) end), 1)
+	local toggle = button("Enabled", -6, function()
 		state.cfg.off[map.key] = state.cfg.off[map.key] ~= true and true or nil
 		ServerIdentity.MapVote.renderPriority(state)
 	end)
-	return {frame = row, rank = rank, image = image, label = label, up = up, down = down, toggle = toggle}
+	local ring = create("Frame", {Name = "Ring", AnchorPoint = environment.Vector2.new(0.5, 0.5),
+		Position = environment.UDim2.fromScale(0.5, 0.5), Size = environment.UDim2.fromOffset(14, 14),
+		BackgroundTransparency = 1, Active = false, BorderSizePixel = 0, ZIndex = 6}, toggle)
+	context.corner(ring, environment.UDim.new(0.5, 0))
+	local outline = create("UIStroke", {Thickness = 1.6}, ring)
+	theme.bind(outline, "Color", "Muted")
+	local dot = create("Frame", {Name = "Dot", AnchorPoint = environment.Vector2.new(0.5, 0.5),
+		Position = environment.UDim2.fromScale(0.5, 0.5), Size = environment.UDim2.fromOffset(9, 9),
+		Active = false, BorderSizePixel = 0, ZIndex = 7}, ring)
+	context.corner(dot, environment.UDim.new(0.5, 0))
+	theme.bind(dot, "BackgroundColor3", "Accent")
+	return {frame = row, rank = rank, image = image, label = label, up = up, down = down, dot = dot}
 end
 
 function ServerIdentity.MapVote.renderPriority(state)
@@ -8449,13 +8495,13 @@ function ServerIdentity.MapVote.renderPriority(state)
 		local off = state.cfg.off[key] == true
 		if not off then rank += 1 end
 		row.frame.LayoutOrder = index
-		row.rank.Text = off and "·" or tostring(rank)
+		row.rank.Text = off and "-" or tostring(rank)
 		row.image.Image = vote.icon(state, key) or ""
 		row.image.ImageTransparency = off and 0.6 or 0
 		row.label.TextTransparency = off and 0.5 or 0
-		row.up.TextTransparency = index == 1 and 0.7 or 0
-		row.down.TextTransparency = index == #state.cfg.order and 0.7 or 0
-		row.toggle.Text = off and "в—‹" or "в—Џ"
+		for _, bar in ipairs(row.up) do bar.BackgroundTransparency = index == 1 and 0.7 or 0 end
+		for _, bar in ipairs(row.down) do bar.BackgroundTransparency = index == #state.cfg.order and 0.7 or 0 end
+		row.dot.Visible = not off
 	end
 end
 
@@ -9390,8 +9436,6 @@ local NOVA_BASES = {
 		Elevated = "202a25", Line = "1c241f", Text = "e9f0ec", Muted = "8a9a92", Faint = "56645d"}},
 	{"Halloween", {Background = "0d0b0a", Sidebar = "100e0c", Surface = "161311", Surface2 = "1e1a17",
 		Elevated = "27221e", Line = "241f1b", Text = "f5eee6", Muted = "a39a90", Faint = "675e55"}},
-	{"New Year", {Background = "09110f", Sidebar = "0c1713", Surface = "122019", Surface2 = "1a2b22",
-		Elevated = "24382c", Line = "294033", Text = "f4f0e5", Muted = "b8b29e", Faint = "777f70"}},
 }
 
 function NovaTheme.create(environment, utility, refresh)
@@ -10585,7 +10629,7 @@ function NovaWidgets.install(environment, nova)
 		local bind = {Key = key, Chip = chip}
 		local listening, west, hovering = false, nil, false
 		local function update()
-			local text = environment.typeof(bind.Key) == "EnumItem" and nova.keyName(bind.Key) or "вЂ”"
+			local text = environment.typeof(bind.Key) == "EnumItem" and nova.keyName(bind.Key) or "-"
 			chip.Size = environment.UDim2.fromOffset(math.max(34, math.floor((utf8.len(text) or #text) * 7.4 + 18)), 26)
 			label.Text = text
 		end
@@ -10629,7 +10673,7 @@ function NovaWidgets.install(environment, nova)
 			if listening or environment.os.clock() - (bind.BoundAt or 0) < 0.3 then return end
 			nova.Sound.play("click")
 			listening = true
-			label.Text = nova.tr("Press") .. " вЂ¦"
+			label.Text = nova.tr("Press") .. " ..."
 			chip.Size = environment.UDim2.fromOffset(66, 26)
 			nova.paint(label, "TextColor3", "Accent", "Quick")
 			nova.paint(faceStroke, "Color", "Accent", "Quick")
@@ -10730,6 +10774,17 @@ function NovaWindow.initialize(environment, nova, options)
 	local state = nova.Store.new(options.StateFile or "WestHub/nova/ui_" .. guiName .. ".json")
 	window.State = state
 	window.StateDefaults = environment.type(options.StateDefaults) == "table" and options.StateDefaults or nil
+	-- Upgrade only the old winter defaults. Keep custom UI choices on later launches.
+	if options.StateDefaults and options.StateDefaults.base == "Winter" and not state.data.winterUiV2 then
+		local data = state.data
+		if data.base == "New Year" then data.base = "Winter" end
+		if tonumber(data.radius) == 0.45 then data.radius = nil end
+		if (not data.base or data.base == "Winter") and string.lower(tostring(data.accent)) == "8bdcff" then
+			data.accent = nil
+		end
+		data.winterUiV2 = true
+		state.save()
+	end
 	NovaWindow._mergeDefaults(environment, nova.Services.HttpService, state, options.StateDefaults)
 
 	local savedSize = state.get("size", nil)
@@ -11699,7 +11754,7 @@ function NovaWindow.createClass(environment, nova)
 			if listening or environment.os.clock() - lastStop < 0.3 then return end
 			nova.Sound.play("click")
 			listening = true
-			window.FooterKey.Text = "вЂ¦"
+			window.FooterKey.Text = "..."
 			nova.paint(window.FooterKey, "TextColor3", "Accent", "Quick")
 			if rim then
 				nova.paint(rim, "ImageColor3", "Accent", "Quick")
@@ -13778,7 +13833,7 @@ function NovaWindow.createClass(environment, nova)
 		if window.KbCap == row then return end
 		window:_kbCancel()
 		window.KbCap = row
-		row.keyButton.Text = "вЂ¦"
+		row.keyButton.Text = "..."
 		environment.task.defer(function() if window.KbCap == row then window.Listening = true end end)
 	end
 
@@ -13829,7 +13884,7 @@ function NovaWindow.createClass(environment, nova)
 		row.switch = utility.new("TextLabel", {Name = "Switch", Text = "", BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(1, 0.5),
 			Position = environment.UDim2.new(1, -8, 0.5, 0), Size = environment.UDim2.fromOffset(20, 18), FontFace = nova.Font.Bold(), TextSize = 10,
 			ZIndex = 9, Parent = row.frame})
-		row.keyButton = utility.new("TextButton", {Name = "Key", Text = "вЂ”", AutoButtonColor = false, AnchorPoint = environment.Vector2.new(1, 0.5),
+		row.keyButton = utility.new("TextButton", {Name = "Key", Text = "-", AutoButtonColor = false, AnchorPoint = environment.Vector2.new(1, 0.5),
 			Position = environment.UDim2.new(1, -30, 0.5, 0), Size = environment.UDim2.fromOffset(48, 18), BackgroundColor3 = environment.Color3.new(1, 1, 1),
 			BackgroundTransparency = 0.88, BorderSizePixel = 0, FontFace = nova.Font.Bold(), TextSize = 10, TextColor3 = environment.Color3.new(1, 1, 1),
 			ZIndex = 10, Parent = row.frame})
@@ -13871,11 +13926,11 @@ function NovaWindow.createClass(environment, nova)
 				row.label.TextColor3 = item.on and environment.Color3.new(1, 1, 1) or environment.Color3.fromRGB(200, 203, 214)
 				row.frame.BackgroundColor3 = item.on and nova.Theme.resolve("Accent") or environment.Color3.new(1, 1, 1)
 				row.frame.BackgroundTransparency = item.on and 0.2 or 0.92
-				row.switch.Text = type(item.entry.toggle) == "function" and (item.on and "в—Џ" or "в—‹") or ""
+				row.switch.Text = type(item.entry.toggle) == "function" and (item.on and "ON" or "OFF") or ""
 				row.switch.TextColor3 = item.on and nova.Theme.resolve("Accent") or environment.Color3.fromRGB(200, 203, 214)
 			end
 			if window.KbCap ~= row then
-				local text = item.key and nova.keyName(item.key) or "вЂ”"
+				local text = item.key and nova.keyName(item.key) or "-"
 				if row.keyButton.Text ~= text then row.keyButton.Text = text end
 			end
 		end
@@ -13954,10 +14009,10 @@ function NovaWindow.createClass(environment, nova)
 			FontFace = nova.Font.Bold(), TextSize = 13, ZIndex = 8, Parent = head})
 		local count = utility.new("TextLabel", {Name = "Count", Text = "0/0", BackgroundTransparency = 1, Position = environment.UDim2.new(1, -100, 0, 0),
 			Size = environment.UDim2.fromOffset(40, 32), TextColor3 = environment.Color3.new(1, 1, 1), FontFace = nova.Font.Bold(), TextSize = 10, ZIndex = 8, Parent = head})
-		local edit = utility.new("TextButton", {Name = "Edit", Text = "вњЋ", AutoButtonColor = false, BackgroundTransparency = 1,
+		local edit = utility.new("TextButton", {Name = "Edit", Text = "...", AutoButtonColor = false, BackgroundTransparency = 1,
 			Position = environment.UDim2.new(1, -55, 0, 0), Size = environment.UDim2.fromOffset(22, 32), TextColor3 = environment.Color3.new(1, 1, 1),
 			FontFace = nova.Font.Bold(), TextSize = 14, Visible = not window.IsTouch, ZIndex = 9, Parent = head})
-		local fold = utility.new("TextButton", {Name = "Fold", Text = "вЊѓ", AutoButtonColor = false, BackgroundTransparency = 1,
+		local fold = utility.new("TextButton", {Name = "Fold", Text = "-", AutoButtonColor = false, BackgroundTransparency = 1,
 			Position = environment.UDim2.new(1, -30, 0, 0), Size = environment.UDim2.fromOffset(22, 32), TextColor3 = environment.Color3.new(1, 1, 1),
 			FontFace = nova.Font.Bold(), TextSize = 14, ZIndex = 9, Parent = head})
 		local list = utility.new("ScrollingFrame", {Name = "List", Position = environment.UDim2.fromOffset(0, 32), Size = environment.UDim2.new(1, 0, 1, -32),
@@ -13965,12 +14020,12 @@ function NovaWindow.createClass(environment, nova)
 			CanvasSize = environment.UDim2.new(), AutomaticCanvasSize = environment.Enum.AutomaticSize.Y, ZIndex = 7, Parent = card})
 		utility.list(list, 3)
 		utility.pad(list, 5, 6, 6, 5)
-		local empty = utility.new("TextLabel", {Name = "Empty", Text = "вЂ”", Size = environment.UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
+		local empty = utility.new("TextLabel", {Name = "Empty", Text = "-", Size = environment.UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
 			FontFace = nova.Font.Medium(), TextSize = 11, TextColor3 = environment.Color3.fromRGB(155, 158, 168), LayoutOrder = 1000000, ZIndex = 8, Parent = list})
 		window.KeybindFrame, window.KeybindList, window.KbRows = frame, list, {}
 		window.KbEmpty, window.KbCountLabel = empty, count
 		window.KbEdit, window.KbFold = false, window.State.get("keybindFold", false) == true
-		fold.Text = window.KbFold and "вЊ„" or "вЊѓ"
+		fold.Text = window.KbFold and "+" or "-"
 		nova.Theme.onChange(function(role)
 			if role ~= "Accent" or window.Destroyed then return end
 			for _, row in window.KbRows do row.on = nil end
@@ -13980,7 +14035,7 @@ function NovaWindow.createClass(environment, nova)
 			nova.Sound.play("click")
 			window:_kbCancel()
 			window.KbEdit = not window.KbEdit
-			if window.KbEdit and window.KbFold then window.KbFold = false; window.State.set("keybindFold", false); fold.Text = "вЊѓ" end
+			if window.KbEdit and window.KbFold then window.KbFold = false; window.State.set("keybindFold", false); fold.Text = "-" end
 			window:_kbRebuild()
 		end)
 		fold.MouseButton1Click:Connect(function()
@@ -13989,7 +14044,7 @@ function NovaWindow.createClass(environment, nova)
 			window.KbFold = not window.KbFold
 			if window.KbFold then window.KbEdit = false end
 			window.State.set("keybindFold", window.KbFold)
-			fold.Text = window.KbFold and "вЊ„" or "вЊѓ"
+			fold.Text = window.KbFold and "+" or "-"
 			window:_kbRebuild()
 		end)
 
@@ -14675,7 +14730,7 @@ function NovaWindow.createClass(environment, nova)
 
 	function class._searchCollect(window)
 		local results = {}
-		local separator = "  вЂє  "
+		local separator = "  >  "
 		for _, tab in ipairs(window.TabList) do
 			local tabTitle = stripMarkup(tab.Label and tab.Label.Text or tab.Name)
 			local tabHay = searchText(tabTitle .. " " .. tostring(tab.Name))
@@ -17182,7 +17237,7 @@ function Translation.create()
 			["Auto Shoot"] = "Авто стрельба",
 			["Auto Steal on Night"] = "Автокража ночью",
 			["Auto Steal"] = "Автокража",
-			["Auto farm, session stats and trading"] = "Автофарм, статистика и трейд",
+			["Auto Farm and session stats"] = "Автофарм и статистика сессии",
 			["Auto"] = "Авто",
 			["Auto-Fling Murder after respawn"] = "Авто-флинг мардера после респавна",
 			["Auto-Fling"] = "Авто-флинг",
@@ -17287,7 +17342,7 @@ function Translation.create()
 			["Clouds"] = "Облака",
 			["Coin leaked, strict mode on"] = "Монета засчиталась, включена жёсткая защита",
 			["Coin"] = "Монеты",
-			["Coins / day"] = "Монет / день",
+			["Coins / day"] = "Монет в день",
 			["Coins"] = "Монеты",
 			["Collapse sidebar"] = "Свернуть панель",
 			["Collect hold time (sec)"] = "Время удержания сбора (сек)",
@@ -17460,7 +17515,7 @@ function Translation.create()
 			["Farm Speed"] = "Скорость фарма",
 			["Farm"] = "Фарм",
 			["Farm, mobile & more"] = "Фарм, мобилка и др.",
-			["Farming"] = "Фармлю",
+			["Farming"] = "Сбор монет",
 			["Fast Speed"] = "Скорость быстрого",
 			["Fast"] = "Быстрый",
 			["Favorite"] = "В избранное",
@@ -18285,6 +18340,8 @@ function Translation.create()
 			["Volume (local)"] = "Громкость (локально)",
 			["Volume applied to everyone."] = "Громкость применена ко всем.",
 			["Waiting"] = "Ожидание",
+			["Winter"] = "Зима",
+			["Ocean"] = "Океан",
 			["Walk Speed Value"] = "Скорость ходьбы",
 			["Walk Speed"] = "Скорость ходьбы",
 			["Walk"] = "Ходьба",
@@ -23945,19 +24002,19 @@ function FarmRuntime.Webhook.embed(state, kind, reason)
 	local profile = FarmRuntime.Webhook.profile(state)
 	local number = FarmRuntime.Webhook.number
 	local fields = {
-		{name = "рџЋ’ Session", value = "**+" .. number(session) .. "**", inline = true},
-		{name = "рџ“€ Per hour", value = "~" .. number(rate * 60), inline = true},
-		{name = "рџ†• Since last report", value = "+" .. number(math.max(session - (state.lastSess or 0), 0)), inline = true},
+		{name = "Session", value = "**+" .. number(session) .. "**", inline = true},
+		{name = "Per hour", value = "~" .. number(rate * 60), inline = true},
+		{name = "Since last report", value = "+" .. number(math.max(session - (state.lastSess or 0), 0)), inline = true},
 	}
-	if profile.candies ~= nil then table.insert(fields, {name = "рџЌ¬ Candies", value = number(profile.candies), inline = true}) end
-	if profile.coins then table.insert(fields, {name = "рџЄ™ Coins", value = number(profile.coins), inline = true}) end
-	table.insert(fields, {name = "рџЏ† All-time farmed", value = number(total), inline = true})
+	if profile.candies ~= nil then table.insert(fields, {name = "Candies", value = number(profile.candies), inline = true}) end
+	if profile.coins then table.insert(fields, {name = "Coins", value = number(profile.coins), inline = true}) end
+	table.insert(fields, {name = "All-time farmed", value = number(total), inline = true})
 	if profile.level then
 		local prestige = FarmRuntime.Webhook.prestiges[profile.prestige or 0] or tostring(profile.prestige)
-		table.insert(fields, {name = "в­ђ Level", value = tostring(profile.level) .. (prestige ~= "" and " · " .. prestige or ""), inline = true})
+		table.insert(fields, {name = "Level", value = tostring(profile.level) .. (prestige ~= "" and " · " .. prestige or ""), inline = true})
 	end
-	table.insert(fields, {name = "рџ“Ќ Status", value = FarmRuntime.Webhook.statuses[status] or tostring(status), inline = true})
-	table.insert(fields, {name = "вЏ± Runtime", value = FarmRuntime.Webhook.duration(environment.os.clock() - state.startAt), inline = true})
+	table.insert(fields, {name = "Status", value = FarmRuntime.Webhook.statuses[status] or tostring(status), inline = true})
+	table.insert(fields, {name = "Runtime", value = FarmRuntime.Webhook.duration(environment.os.clock() - state.startAt), inline = true})
 
 	local title = kind == "test" and "Webhook Connected" or "Auto Farm Report"
 	local color = profile.candies ~= nil and 16753920 or 16104778
@@ -27244,7 +27301,7 @@ function EspRadar.create(state, player)
 		Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(player.UserId) .. "&w=60&h=60", ZIndex = 11}, frame)
 	create("UICorner", {CornerRadius = environment.UDim.new(1, 0)}, image)
 	local edge = stroke(image, 1.5)
-	local arrow = create("TextLabel", {BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1), Text = "в–І",
+	local arrow = create("TextLabel", {BackgroundTransparency = 1, Size = environment.UDim2.fromScale(1, 1), Text = "▲",
 		RichText = false, Font = environment.Enum.Font.GothamBlack, TextScaled = true, TextStrokeTransparency = 0, ZIndex = 11}, frame)
 	local text = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(0.5, 0),
 		Position = environment.UDim2.new(0.5, 0, 1, 3), Size = environment.UDim2.fromOffset(150, 16), TextSize = 11,
@@ -27811,7 +27868,7 @@ function EspFeature.boxControls(state)
 	EspFeature.toggle(state, "gradient", "Gradient", function()
 		EspFeature.colorpicker(state, "gradientColour", "Second Color")
 		EspFeature.dropdown(state, "boxGradStyle", "Box Gradient Style", {"Two Color", "Role Fade"})
-		EspFeature.slider(state, {field = "boxGradAngle", text = "Box Gradient Angle", min = 0, max = 360, decimals = 0, suffix = "В°"})
+		EspFeature.slider(state, {field = "boxGradAngle", text = "Box Gradient Angle", min = 0, max = 360, decimals = 0, suffix = "°"})
 	end)
 end
 
@@ -28635,7 +28692,7 @@ function KnifeAim.controls(state)
 		}, Callback = function(value) state.mode = value end})
 		section:Slider({Text = "Max Distance", Min = 30, Max = 400, Default = 250, Decimals = 0, Suffix = " st",
 			Callback = function(value) state.maxDist = value end})
-		section:Slider({Text = "Aim FOV", Min = 10, Max = 360, Default = 360, Decimals = 0, Suffix = "В°",
+		section:Slider({Text = "Aim FOV", Min = 10, Max = 360, Default = 360, Decimals = 0, Suffix = "°",
 			Callback = function(value) state.fov = value end})
 		section:Toggle({Text = "Wall Check", Default = true, Callback = function(value) state.wall, state.cache = not not value, nil end})
 		section:Toggle({Text = "Predict Movement", Default = true, Callback = function(value) state.predict, state.cache = not not value, nil end})
@@ -42163,7 +42220,7 @@ function CustomCursor.install(context)
 	toggle("Recolor Images", "cursorTint")
 	toggle("Rainbow Cursor", "cursorRainbow", function() slider("Rainbow Speed", "cursorRainbowSpd", 1, 10) end)
 	toggle("Cursor west", "cursorwest", function() slider("west Speed", "cursorwestSpd", 1, 10); slider("west Size", "cursorwestAmt", 5, 80, "%") end)
-	toggle("Cursor Spin", "cursorSpin", function() slider("Spin Speed", "cursorSpinSpd", 10, 1080, "В°"); toggle("Reverse Spin", "cursorSpinRev") end)
+	toggle("Cursor Spin", "cursorSpin", function() slider("Spin Speed", "cursorSpinSpd", 10, 1080, "°"); toggle("Reverse Spin", "cursorSpinRev") end)
 	toggle("Click Bounce", "cursorClick", function() slider("Bounce Size", "cursorClickAmt", 5, 80, "%") end)
 	if context.inputService.InputBegan then context.connect(context.inputService.InputBegan, function(input)
 		if input.UserInputType == env.Enum.UserInputType.MouseButton1 then state.clickAt = os.clock() end
@@ -44074,7 +44131,7 @@ function Weather.install(context)
 	end})
 	section:Group({Title = "Wind", Side = "Left"})
 	slider("Wind strength", "wind", 0, 18, 1)
-	slider("Wind direction", "windAngle", 0, 360, 0, "В°")
+	slider("Wind direction", "windAngle", 0, 360, 0, "°")
 	slider("Falling speed", "speed", 60, 150, 0, "%")
 	toggle("Gentle gusts", "gusts")
 	section:Group({Title = "Sky", Side = "Right"})
@@ -46925,7 +46982,7 @@ function westApplication.Mobile.refresh(state)
 		button.BackgroundColor3 = style.style == "Glass" and environment.Color3.fromRGB(200, 205, 220) or environment.Color3.fromRGB(28, 28, 32)
 		button.BackgroundTransparency = style.style == "Glass" and 0.65 or 0.15
 		button.TextColor3 = environment.Color3.fromRGB(255, 255, 255)
-		button.Text = item.label .. (style.lock[item.key] and " рџ”’" or "")
+		button.Text = item.label .. (style.lock[item.key] and " [L]" or "")
 	end
 end
 
@@ -51945,7 +52002,7 @@ function westApplication.Trolly.createHud(state)
 	local bubble = westApplication.Trolly.create(state, "TextLabel", {Name = "Bubble", AnchorPoint = environment.Vector2.new(0.5, 1),
 		Position = environment.UDim2.new(0.5, 0, 1, -48), Size = environment.UDim2.fromOffset(44, 28),
 		BackgroundColor3 = environment.Color3.fromRGB(217, 54, 69), BorderSizePixel = 0, Visible = false,
-		Font = environment.Enum.Font.GothamBold, TextSize = 20, Text = "вЂўвЂўвЂў", TextColor3 = environment.Color3.new(1, 1, 1)}, tag)
+		Font = environment.Enum.Font.GothamBold, TextSize = 20, Text = "...", TextColor3 = environment.Color3.new(1, 1, 1)}, tag)
 	westApplication.Trolly.create(state, "UICorner", {CornerRadius = environment.UDim.new(0, 14)}, bubble)
 	local lyric = westApplication.Trolly.create(state, "TextLabel", {Name = "Lyr", AnchorPoint = environment.Vector2.new(0.5, 1),
 		Position = environment.UDim2.new(0.5, 0, 1, -46), Size = environment.UDim2.fromOffset(640, 30),
@@ -52400,6 +52457,7 @@ function westApplication.create(environment, parent, versions)
 	local layout = Layout.create()
 	local window, tabs = westWindow.create(environment, nova, layout, parent)
 	WinterDecor.install(environment, window)
+	if window.SearchBox then translation.bind(window.SearchBox, "Search", "PlaceholderText") end
 	environment.getgenv().__westMM2Nova = window
 	for _, group in ipairs(window.Groups) do translation.bind(group.Label, group.Key) end
 	for name, tab in pairs(tabs) do translation.bind(tab.Label, name) end
