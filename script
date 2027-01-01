@@ -1,7 +1,11 @@
-FovSettings = {}
+local FovSettings = {}
 
 function FovSettings.initialize(configuration)
-	local selocalttings = configuration.sheriff.fov
+	assert(type(configuration) == "table", "Invalid configuration")
+	if type(configuration.sheriff) ~= "table" then
+		configuration.sheriff = {}
+	end
+	local settings = configuration.sheriff.fov
 	if type(settings) ~= "table" then
 		settings = {}
 		configuration.sheriff.fov = settings
@@ -66,7 +70,7 @@ function FovSettings.formatSize(environment, value)
 	local numeric = environment.tonumber(value)
 
 	if numeric and numeric >= 1500 then
-		return "в€ћ"
+		return "∞"
 	end
 
 	numeric = environment.tonumber(value) or 0
@@ -85,9 +89,11 @@ function FovSettings.changeColor(context, selection)
 end
 
 function FovSettings._syncTransparency(context, alpha)
-	if not context.environment.tonumber(alpha) then
+	alpha = context.environment.tonumber(alpha)
+	if not alpha then
 		return
 	end
+	alpha = context.environment.math.clamp(alpha, 0, 1)
 
 	local transparency = context.environment.math.floor((1 - alpha) * 100 + 0.5)
 
@@ -6943,12 +6949,12 @@ function TradeValues.tradePanel(state, container, give, get, knownGive, countGiv
 	if width < 40 or height < 30 then return end
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
 	local texts = ({ru = {"ОТДАЁШЬ", "ПОЛУЧАЕШЬ", "ВЫГОДНО", "НЕВЫГОДНО", "РџРћР РћР’РќРЈ", "предм.", "без цены", "инвентарь", "мин", "ч"},
-		uk = {"ВІДДАЄШ", "РћРўР РРњРЈР„РЁ", "Р’РР“Р†Р”РќРћ", "РќР•Р’РР“Р†Р”РќРћ", "РџРћР Р†Р’РќРЈ", "предм.", "без ціни", "інвентар", "хв", "год"}})[language]
+		uk = {"ВІДДАЄШ", "ОТРИМУЄШ", "ВИГІДНО", "НЕВИГІДНО", "ПОРІВНУ", "предм.", "без ціни", "інвентар", "хв", "год"}})[language]
 		or {"YOU GIVE", "YOU GET", "WIN", "LOSS", "FAIR", "items", "no value", "inventory", "min", "h"}
 	local kind, difference = TradeValues.verdict(give, get)
 	local result = ({win = texts[3], loss = texts[4], even = texts[5]})[kind]
 	local function countLabel(count, known)
-		return tostring(count) .. " " .. texts[6] .. (count > known and " В· " .. (count - known) .. " " .. texts[7] or "")
+		return tostring(count) .. " " .. texts[6] .. (count > known and " · " .. (count - known) .. " " .. texts[7] or "")
 	end
 	local scale, sideWidth = height / 120, width * 0.36
 	local function place(name, x, y, w, h, size, text)
@@ -6976,7 +6982,7 @@ function TradeValues.tradePanel(state, container, give, get, knownGive, countGiv
 	verdict.Visible = countGive + countGet > 0
 	verdict.TextColor3 = kind == "win" and env.Color3.fromRGB(40, 196, 104) or kind == "loss" and env.Color3.fromRGB(226, 46, 58) or env.Color3.new(1, 1, 1)
 	local age = math.max(0, os.time() - state.t)
-	local source = state.t > 0 and "supremevalues В· " .. (age < 3600 and math.floor(age / 60) .. " " .. texts[9] or math.floor(age / 3600) .. " " .. texts[10]) or ""
+	local source = state.t > 0 and "supremevalues · " .. (age < 3600 and math.floor(age / 60) .. " " .. texts[9] or math.floor(age / 3600) .. " " .. texts[10]) or ""
 	place("Src", width - sideWidth, 108 * scale, sideWidth, 12 * scale, 11 * scale, source)
 	place("Inv", 0, 108 * scale, sideWidth, 12 * scale, 11 * scale, inventory > 0 and texts[8] .. " " .. TradeValues.format(inventory) or "")
 	panel.Visible = true
@@ -6997,7 +7003,7 @@ function TradeValues.scanTrade(state)
 	local kind, difference = TradeValues.verdict(give, get)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
 	local labels = ({ru = {win = "ВЫГОДНО", loss = "НЕВЫГОДНО", even = "РџРћР РћР’РќРЈ"},
-		uk = {win = "Р’РР“Р†Р”РќРћ", loss = "РќР•Р’РР“Р†Р”РќРћ", even = "РџРћР Р†Р’РќРЈ"}})[language] or {win = "WIN", loss = "LOSS", even = "FAIR"}
+		uk = {win = "ВИГІДНО", loss = "НЕВИГІДНО", even = "ПОРІВНУ"}})[language] or {win = "WIN", loss = "LOSS", even = "FAIR"}
 	local verdict = labels[kind] .. (difference and "  " .. difference or "")
 	TradeValues.summary(state, yours, give, knownGive, countGive)
 	TradeValues.summary(state, theirs, get, knownGet, countGet, screen.Name == "TradeGUI_Phone" and verdict or nil)
@@ -7026,10 +7032,10 @@ function TradeValues.scanInventory(state)
 	badge = TradeValues.label(state, inventory, "__PulseInvBadge", "inventory")
 	badge.AnchorPoint, badge.Position, badge.Size = env.Vector2.new(0, 1), env.UDim2.new(0, 4, 0, -6), env.UDim2.fromOffset(360, 44)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local labels = ({ru = {"РРќР’Р•РќРўРђР Р¬", "оружие", "питомцы"}, uk = {"Р†РќР’Р•РќРўРђР ", "зброя", "улюбленці"}})[language]
+	local labels = ({ru = {"ИНВЕНТАРЬ", "оружие", "питомцы"}, uk = {"ІНВЕНТАР", "зброя", "улюбленці"}})[language]
 		or {"INVENTORY", "weapons", "pets"}
-	badge.Text, badge.TextSize, badge.Visible = " " .. labels[1] .. "  " .. TradeValues.format(total) .. "   В·   " .. labels[2] .. " "
-		.. TradeValues.format(weaponTotal) .. "   В·   " .. labels[3] .. " " .. TradeValues.format(petTotal), 15, true
+	badge.Text, badge.TextSize, badge.Visible = " " .. labels[1] .. "  " .. TradeValues.format(total) .. "   ·   " .. labels[2] .. " "
+		.. TradeValues.format(weaponTotal) .. "   ·   " .. labels[3] .. " " .. TradeValues.format(petTotal), 15, true
 end
 
 function TradeValues.statusText(state)
@@ -7040,7 +7046,7 @@ function TradeValues.statusText(state)
 	if state.status ~= "ok" then return texts[1] .. ": " .. (state.status == "fail" and not state.busy and texts[3] or texts[2]) end
 	local age = math.max(0, os.time() - state.t)
 	local elapsed = age < 3600 and math.floor(age / 60) .. " " .. texts[4] or math.floor(age / 3600) .. " " .. texts[5]
-	return string.format("%s: %d %s В· %s %s В· supremevalues.com", texts[1], state.n, texts[7], elapsed, texts[6])
+	return string.format("%s: %d %s · %s %s · supremevalues.com", texts[1], state.n, texts[7], elapsed, texts[6])
 end
 
 function TradeValues.install(context)
@@ -7350,7 +7356,7 @@ function GunFeature.installAuto(context)
 				Default = tonumber(settings.agDist) or 1000, Decimals = 0,
 				Display = function(value)
 					value = tonumber(value) or 0
-					return value >= 1000 and "в€ћ" or tostring(math.floor(value))
+					return value >= 1000 and "∞" or tostring(math.floor(value))
 				end,
 				Callback = function(value) settings.agDist = value end})
 		end})
@@ -7886,7 +7892,7 @@ end
 function ServerIdentity.MapVote.status(state, active)
 	local translate = state.context.translation.tr
 	local remaining = state.startT and math.max(0, math.ceil(15 - (state.context.environment.os.clock() - state.startT)))
-	local suffix = active and remaining and "  В·  " .. remaining .. "s" or ""
+	local suffix = active and remaining and "  ·  " .. remaining .. "s" or ""
 	if state.busy then return translate(state.status ~= "" and state.status or "Voting") .. "  " .. state.done .. "/" .. state.want .. suffix end
 	if state.status ~= "" and state.idx and state.done > 0 then return translate(state.status) .. "  +" .. state.done .. suffix end
 	if state.status ~= "" and state.idx and state.status ~= "Voting" then return translate(state.status) .. suffix end
@@ -8088,7 +8094,7 @@ function ServerIdentity.MapVote.renderPriority(state)
 		local off = state.cfg.off[key] == true
 		if not off then rank += 1 end
 		row.frame.LayoutOrder = index
-		row.rank.Text = off and "В·" or tostring(rank)
+		row.rank.Text = off and "·" or tostring(rank)
 		row.image.Image = vote.icon(state, key) or ""
 		row.image.ImageTransparency = off and 0.6 or 0
 		row.label.TextTransparency = off and 0.5 or 0
@@ -8158,7 +8164,7 @@ function ServerIdentity.MapVote.panel(state)
 		return object
 	end
 	local stop = button(context.translation.tr("Stop"), -88, 46, function() state.stop = true end)
-	button("в€’", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
+	button("−", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
 	button("+", -10, 20, function() ServerIdentity.MapVote.changeCount(state, 1) end)
 	local count = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = vector.new(1, 0), Position = dimension.new(1, -30, 0, 7),
 		Size = dimension.fromOffset(30, 22), Text = tostring(state.cfg.count), Font = environment.Enum.Font.GothamBold, TextSize = 11,
@@ -11726,7 +11732,7 @@ function NovaWindow.createClass(environment, nova)
 		if section.SlotGlow then theme.bind(section.SlotGlow, "ImageColor3", "Accent") end
 		nova.icon({Parent = ghost, Icon = "picture-in-picture-2", Size = 20, Pos = environment.UDim2.fromScale(0.5, 0.42),
 			Anchor = environment.Vector2.new(0.5, 0.5), Color = "Faint"})
-		local caption = nova.label({Parent = ghost, Text = nova.tr("Floating В· drag back to dock"), Font = nova.Font.Medium(), Size = 12,
+		local caption = nova.label({Parent = ghost, Text = nova.tr("Floating · drag back to dock"), Font = nova.Font.Medium(), Size = 12,
 			Pos = environment.UDim2.fromScale(0, 0.42), Box = environment.UDim2.new(1, 0, 0, 16), AlignX = environment.Enum.TextXAlignment.Center, Color = "Faint"})
 		caption.Position = environment.UDim2.new(0, 0, 0.42, 16)
 		section.Slot = slot
@@ -16333,7 +16339,7 @@ function NovaTab.createClass(environment, nova)
 		end)
 		hit.MouseEnter:Connect(function()
 			if options.Collapsible ~= false then nova.paint(section.Chev, "ImageColor3", "Text", "Quick") end
-			window:ShowTip("Drag out to float В· click to fold")
+			window:ShowTip("Drag out to float · click to fold")
 		end)
 		utility.leave(hit, function()
 			nova.paint(section.Chev, "ImageColor3", "Faint", "Quick")
@@ -16726,7 +16732,7 @@ function Translation.create()
 			["%dh"] = "%dч",
 			["%dm"] = "%dм",
 			["8D Audio"] = "8D звук",
-			["A SoundCloud track link, or a DIRECT link to an mp3/ogg file. A download page will not work."] = "РЎСЃС‹Р»РєР° РЅР° С‚СЂРµРє SoundCloud РёР»Рё РџР РЇРњРђРЇ СЃСЃС‹Р»РєР° РЅР° mp3/ogg. РЎС‚СЂР°РЅРёС†Р° СЃРєР°С‡РёРІР°РЅРёСЏ РЅРµ РїРѕРґРѕР№РґС‘С‚.",
+			["A SoundCloud track link, or a DIRECT link to an mp3/ogg file. A download page will not work."] = "Ссылка на трек SoundCloud или ПРЯМАЯ ссылка на mp3/ogg. Страница скачивания не подойдёт.",
 			["A feature doesn't work"] = "Функция не работает",
 			["AA Mode"] = "Р РµР¶РёРј",
 			["About"] = "О хабе",
@@ -17023,7 +17029,7 @@ function Translation.create()
 			["Downloading for everyone..."] = "Скачивается у всех...",
 			["Downloading in the background. Nothing is shown to them."] = "РљР°С‡Р°РµС‚СЃСЏ РІ С„РѕРЅРµ. РРіСЂРѕРєР°Рј РЅРёС‡РµРіРѕ РЅРµ РїРѕРєР°Р·С‹РІР°РµС‚СЃСЏ.",
 			["Dracula Wings Aura"] = "Крылья Дракулы (аура)",
-			["Drag out to float В· click to fold"] = "Вытащи, чтобы открепить · клик — свернуть",
+			["Drag out to float · click to fold"] = "Вытащи, чтобы открепить · клик — свернуть",
 			["Drag to resize"] = "Потяни, чтобы изменить размер",
 			["Dreamscape"] = "Мечта",
 			["Dropping for you only, in "] = "Падает только у тебя, через ",
@@ -17120,7 +17126,7 @@ function Translation.create()
 			["Fling"] = "Флинг",
 			["Flinging"] = "Флинг",
 			["Float"] = "Парение",
-			["Floating В· drag back to dock"] = "Откреплено · верни перетаскиванием",
+			["Floating · drag back to dock"] = "Откреплено · верни перетаскиванием",
 			["Floss"] = "Флосс",
 			["Flow Aura"] = "Аура: Поток",
 			["Fly Button"] = "Кнопка полёта",
@@ -17639,7 +17645,7 @@ function Translation.create()
 			["Script won't load"] = "Скрипт не запускается",
 			["Search SoundCloud or paste a link"] = "Поиск SoundCloud или ссылка",
 			["Search auras"] = "Поиск аур",
-			["Search configs  В·  %d"] = "Поиск конфигов  ·  %d",
+			["Search configs  ·  %d"] = "Поиск конфигов  ·  %d",
 			["Search configs or players"] = "Поиск конфигов и игроков",
 			["Search player"] = "Поиск игрока",
 			["Search skins"] = "Поиск скина",
@@ -23439,7 +23445,7 @@ function FarmRuntime.Webhook.embed(state, kind, reason)
 	table.insert(fields, {name = "рџЏ† All-time farmed", value = number(total), inline = true})
 	if profile.level then
 		local prestige = FarmRuntime.Webhook.prestiges[profile.prestige or 0] or tostring(profile.prestige)
-		table.insert(fields, {name = "в­ђ Level", value = tostring(profile.level) .. (prestige ~= "" and " В· " .. prestige or ""), inline = true})
+		table.insert(fields, {name = "в­ђ Level", value = tostring(profile.level) .. (prestige ~= "" and " · " .. prestige or ""), inline = true})
 	end
 	table.insert(fields, {name = "рџ“Ќ Status", value = FarmRuntime.Webhook.statuses[status] or tostring(status), inline = true})
 	table.insert(fields, {name = "вЏ± Runtime", value = FarmRuntime.Webhook.duration(environment.os.clock() - state.startAt), inline = true})
@@ -31153,7 +31159,7 @@ function WeaponSkins.updateCatalog(state)
 	if not state.catalog then return end
 	local items = SkinCatalog.filter(state.list or {}, state.kind, state.rarity, state.query)
 	local options = {}
-	for _, item in items do table.insert(options, {code = item.key, label = item.name .. " В· " .. item.type .. " В· " .. item.rarity}) end
+	for _, item in items do table.insert(options, {code = item.key, label = item.name .. " · " .. item.type .. " · " .. item.rarity}) end
 	state.catalog.SetOptions(options)
 end
 
@@ -41508,7 +41514,7 @@ function CustomCursor.gallery(state)
 		for _, item in ipairs({{"cursorSpin", "Spin"}, {"cursorPulse", "Pulse"}, {"cursorRainbow", "Rainbow"}, {"cursorClick", "Bounce"}}) do
 			if settings[item[1]] then table.insert(details, context.translation.tr(item[2])) end
 		end
-		detail.Text = table.concat(details, " В· ")
+		detail.Text = table.concat(details, " · ")
 		context.nova.paint(outline, "Color", shape ~= "Off" and "Accent" or "Glass", "Quick")
 		outline.Transparency = shape ~= "Off" and 0.45 or 0.86
 	end
@@ -51379,7 +51385,7 @@ function PulseApplication.Trolly.open(state)
 		PulseApplication.Trolly.create(state, "UIListLayout", {SortOrder = environment.Enum.SortOrder.LayoutOrder,
 			Padding = environment.UDim.new(0, 10), VerticalAlignment = environment.Enum.VerticalAlignment.Bottom}, left)
 		PulseApplication.Trolly.create(state, "TextLabel", {Name = "Name", Size = environment.UDim2.new(1, 0, 0, 38),
-			BackgroundTransparency = 1, Text = "Trolly    рџЋѓ " .. context.translation.tr("GUIDE") .. "  В·  PULSE HUB",
+			BackgroundTransparency = 1, Text = "Trolly    рџЋѓ " .. context.translation.tr("GUIDE") .. "  ·  PULSE HUB",
 			TextColor3 = environment.Color3.new(1, 1, 1), TextSize = 30, Font = environment.Enum.Font.GothamBold,
 			TextXAlignment = environment.Enum.TextXAlignment.Left, LayoutOrder = 1}, left)
 		PulseApplication.Trolly.create(state, "Frame", {Name = "Line", Size = environment.UDim2.fromOffset(72, 3),
@@ -51495,7 +51501,7 @@ function PulseApplication.Trolly.hudStep(state)
 	if state.tag.Visible then
 		state.tag.Position = environment.UDim2.fromOffset(math.floor(point.X + 0.5), math.floor(point.Y + 0.5))
 		state.tagScale.Scale = math.clamp(16 / math.max(distance, 1), 0.7, 1.15) * hudScale
-		state.tagSubtitle.Text = "рџЋѓ " .. context.translation.tr("GUIDE") .. "  В·  PULSE HUB"
+		state.tagSubtitle.Text = "рџЋѓ " .. context.translation.tr("GUIDE") .. "  ·  PULSE HUB"
 		local playerRoot = PulseApplication.Trolly.playerRoot(state)
 		state.bubble.Visible = not state.dance and playerRoot ~= nil and (playerRoot.Position - state.root.Position).Magnitude < 20
 		state.bubble.Position = environment.UDim2.new(0.5, 0, 1, math.floor(-48 + math.sin(now * 2.6) * 3 + 0.5))
@@ -51825,18 +51831,42 @@ function PulseApplication.installGeneral(context)
 end
 
 function PulseApplication.start(host, game, parent)
-	local environment, diagnostics = OfflineEnvironment.create(host, game)
-	local hostGlobal = type(host.getgenv) == "function" and host.getgenv() or host
+	local diagnostics = {blocked = {}, kicks = {}, errors = {}}
+	local hostGlobal = host
+	if type(host.getgenv) == "function" then
+		local ok, value = pcall(host.getgenv)
+		if ok and type(value) == "table" then hostGlobal = value end
+	end
 	hostGlobal.PulseOfflineDiagnostics = diagnostics
-	hostGlobal.PulseOfflineEnvironment = environment
+	hostGlobal.PulseOfflineEnvironment = nil
+	local stage = "environment"
+	local function traceError(message)
+		local text = "[" .. stage .. "] " .. tostring(message)
+		local debugLibrary = host.debug or debug
+		if debugLibrary and type(debugLibrary.traceback) == "function" then
+			return debugLibrary.traceback(text, 2)
+		end
+		return text
+	end
 	local ok, application = xpcall(function()
+		local environment, environmentDiagnostics = OfflineEnvironment.create(host, game)
+		diagnostics = environmentDiagnostics
+		hostGlobal.PulseOfflineDiagnostics = diagnostics
+		hostGlobal.PulseOfflineEnvironment = environment
+		stage = "client initialization"
+		local players = game:GetService("Players")
+		local deadline = os.clock() + 30
+		while (not game:IsLoaded() or not players.LocalPlayer) and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		assert(game:IsLoaded() and players.LocalPlayer, "Client initialization timed out")
+		stage = "application"
 		return PulseApplication.create(environment, parent, {["3.4"] = "offline"})
-	end, function(message)
-		return host.debug.traceback(tostring(message), 2)
-	end)
+	end, traceError)
 	if not ok then
-		table.insert(diagnostics.errors, application)
-		host.warn("[Pulse offline] Startup error: " .. application)
+		table.insert(diagnostics.errors, tostring(application))
+		local reporter = host.warn or warn
+		reporter("[Pulse offline] Startup error: " .. tostring(application))
 		return nil, diagnostics
 	end
 	application.diagnostics = diagnostics
@@ -52156,7 +52186,10 @@ function PulseApplication.create(environment, parent, versions)
 end
 
 if game then
-	local _, diagnostics = PulseApplication.start(getfenv(), game)
+	local application, diagnostics = PulseApplication.start(getfenv(), game)
+	if not application then
+		error("[Pulse offline] Startup failed: " .. tostring(diagnostics.errors[#diagnostics.errors]), 0)
+	end
 	return diagnostics
 end
 
@@ -52178,8 +52211,6 @@ return {
 	CombatTracer = CombatTracer,
 	AntiAim = AntiAim,
 	MuzzleGuard = MuzzleGuard,
-	CustomSounds = CustomSounds,
-	GameSounds = GameSounds,
 	GameEffects = GameEffects,
 	SkinModel = SkinModel,
 	SkinCatalog = SkinCatalog,
@@ -52247,7 +52278,6 @@ return {
 	Layout = Layout,
 	Movement = Movement,
 	Music = Music,
-	Boombox = Boombox,
 	TradeValues = TradeValues,
 	NovaUtility = NovaUtility,
 	NovaMotion = NovaMotion,
