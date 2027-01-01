@@ -22288,6 +22288,20 @@ function FarmState.activeBag(context, state)
 	return ok and visible == true
 end
 
+-- A position alone cannot distinguish the lobby from an overlapping live map.
+-- Prefer current round/life evidence, and never let it override a death lock.
+function FarmState.confirmedParticipant(context, state, now)
+	if state.roundEnded or state.deadThisRound or FarmState.reportedDead(context, now) then return false end
+	local cache = context.roleState
+	local raw = cache and cache.rawLocalRole
+	if raw and cache.rawLocalAt and now - cache.rawLocalAt <= 2
+		and raw.Role and raw.Dead ~= true and raw.Killed ~= true then
+		return true
+	end
+	return state.round and state.hadActiveLife and state.lifeCharacter ~= nil
+		and state.lifeCharacter == context.player.Character and FarmState.activeBag(context, state) or false
+end
+
 function FarmState.canFarm(context, state, roles)
 	if context.environment.getgenv().__pulseRoleFarmHold then return false, "role_farm_hold" end
 	if type(roles) ~= "table" then return false, "roles_unavailable" end
@@ -22296,11 +22310,13 @@ function FarmState.canFarm(context, state, roles)
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local now = context.environment.os.clock()
 	local insideLobby, knownLobby = FarmState.lobbyStatus(context, state, root, now)
-	if insideLobby then return false, "in_lobby" end
 	if state.roundEnded then return false, "round_ended" end
 	local fast = context.configuration.farm.method == "Fast"
 	if fast and (state.deadThisRound or FarmState.reportedDead(context, now)) then
 		return false, "dead_this_round"
+	end
+	if insideLobby and not (fast and FarmState.confirmedParticipant(context, state, now)) then
+		return false, "in_lobby"
 	end
 	local role = roles[context.player.Name]
 	if type(role) ~= "table" or not role.Role then
@@ -23275,13 +23291,19 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 	local inLobby = FarmState.lobbyStatus(context, state, root, now)
 	local fast = context.configuration.farm.method == "Fast"
 	local deadRound = fast and (state.deadThisRound or FarmState.reportedDead(context, now))
+	local blockLobby = inLobby and not (fast and alive and FarmState.confirmedParticipant(context, state, now))
+	if blockLobby and fast and alive and not state.roundEnded and not deadRound
+		and now - (runtime.roleProbeAt or -100) >= 0.5 then
+		runtime.roleProbeAt = now
+		pcall(context.roles) -- keep the role snapshot fresh even while idle
+	end
 	-- Stop before touching velocity or selecting a target, including the first
-	-- frame after death/respawn, rather than waiting for the role-cache refresh.
-	if inLobby or state.roundEnded or deadRound or not alive then
+	-- frame after death/respawn. Overlapping map geometry alone is not a stop.
+	if state.roundEnded or deadRound or not alive or blockLobby then
 		local wasMoving = state.active or motion.phase ~= "idle"
 		state.active, motion.cfLost = false, nil
-		motion.blockReason = inLobby and "in_lobby" or state.roundEnded and "round_ended"
-			or deadRound and "dead_this_round" or "character_not_alive"
+		motion.blockReason = state.roundEnded and "round_ended" or deadRound and "dead_this_round"
+			or not alive and "character_not_alive" or "in_lobby"
 		if wasMoving then
 			FarmMotion.reset(context, motion, character)
 			FarmRuntime.resetMotion(motion)
@@ -23305,7 +23327,7 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 			state.active, motion.blockReason = false, "roles_error"
 		else
 			state.active, motion.blockReason = FarmState.canFarm(context, state, roles)
-			if state.active then state.hadActiveLife = true end
+			if state.active and state.round then state.hadActiveLife = true end
 		end
 	end
 	if state.enabled and state.round and alive and not state.active and motion.phase ~= "idle" then
