@@ -5181,207 +5181,275 @@ function Appearance._paintPart(context, selection)
 	end)
 end
 
--- Packaged resources are installed once in the local workspace.
+-- Resources from the supplied source, stored as separate text packs in the same repository.
+local ASSET_PACK_LENGTHS = {
+	["pulse_assets_v2_01.txt"] = 1392512,
+	["pulse_assets_v2_02.txt"] = 444024,
+	["pulse_assets_v2_03.txt"] = 1225316,
+	["pulse_assets_v2_04.txt"] = 1382308,
+	["pulse_assets_v2_05.txt"] = 1394652,
+	["pulse_assets_v2_06.txt"] = 1312680,
+	["pulse_assets_v2_07.txt"] = 1373584,
+	["pulse_assets_v2_08.txt"] = 1279820,
+}
 local EMBEDDED_FILES = {
-	["WestHub/westhub_logo.png"] = 858337,
-	["WestHub/trolly_oldman_pose.bin"] = 20250,
-	["WestHub/trolly_hwdance_pose.bin"] = 17940,
-	["WestHub/aura_prev1_v4.jpg"] = 147855,
-	["WestHub/aura_prev2_v4.jpg"] = 159173,
-	["WestHub/aura_prev3_v4.jpg"] = 55750,
-	["WestHub/busik_v1.mp3"] = 118090,
-	["WestHub/cache/aura_data.98e13184.txt"] = 918986,
-	["WestHub/cache/skins_db.16177a2f.txt"] = 419933,
-	["WestHub/esp-arrow-fill-867.png"] = 867,
-	["WestHub/esp-arrow-rim-958.png"] = 958,
-	["WestHub/esp-arrow-shade-3487.png"] = 3487,
-	["WestHub/esp_presets_v3.jpg"] = 153595,
-	["WestHub/hwdance_v1.mp3"] = 156151,
-	["WestHub/killfx_bolt_v2.png"] = 14104,
-	["WestHub/killfx_burn_v2.png"] = 18046,
-	["WestHub/killfx_cracks_v2.png"] = 14527,
-	["WestHub/killfx_ringEdge_v2.png"] = 14338,
-	["WestHub/killfx_star_v2.png"] = 19701,
-	["WestHub/killfx_vortex_v2.png"] = 25463,
-	["WestHub/nova/click.wav"] = 3130,
-	["WestHub/nova/close.wav"] = 7982,
-	["WestHub/nova/hover.wav"] = 1586,
-	["WestHub/nova/notify.wav"] = 19888,
-	["WestHub/nova/off.wav"] = 5336,
-	["WestHub/nova/on.wav"] = 5336,
-	["WestHub/nova/open.wav"] = 9746,
-	["WestHub/nova/pulse_logo_v2.png"] = 26479,
-	["WestHub/nova/tex/checker_v7.png"] = 1108,
-	["WestHub/nova/tex/dots_v7.png"] = 2396,
-	["WestHub/nova/tex/gloss9_r12_v7.png"] = 16516,
-	["WestHub/nova/tex/gloss9_r15_v7.png"] = 16516,
-	["WestHub/nova/tex/gloss9_r19_v7.png"] = 19738,
-	["WestHub/nova/tex/gloss9_r24_v7.png"] = 25748,
-	["WestHub/nova/tex/gloss9_r30_v7.png"] = 34016,
-	["WestHub/nova/tex/gloss9_r38_v7.png"] = 46832,
-	["WestHub/nova/tex/gloss9_r3_v7.png"] = 16516,
-	["WestHub/nova/tex/gloss9_r5_v7.png"] = 16516,
-	["WestHub/nova/tex/gloss9_r7_v7.png"] = 16516,
-	["WestHub/nova/tex/gloss9_r9_v7.png"] = 16516,
-	["WestHub/nova/tex/glow_v7.png"] = 262488,
-	["WestHub/nova/tex/grain_v7.png"] = 65737,
-	["WestHub/nova/tex/knob_v7.png"] = 65737,
-	["WestHub/nova/tex/meshA_v7.png"] = 164078,
-	["WestHub/nova/tex/meshB_v7.png"] = 164078,
-	["WestHub/nova/tex/pillfill_v7.png"] = 18548,
-	["WestHub/nova/tex/plate9_r12_v7.png"] = 16516,
-	["WestHub/nova/tex/plate9_r15_v7.png"] = 16516,
-	["WestHub/nova/tex/plate9_r19_v7.png"] = 19738,
-	["WestHub/nova/tex/plate9_r24_v7.png"] = 25748,
-	["WestHub/nova/tex/plate9_r30_v7.png"] = 34016,
-	["WestHub/nova/tex/plate9_r38_v7.png"] = 46832,
-	["WestHub/nova/tex/plate9_r3_v7.png"] = 16516,
-	["WestHub/nova/tex/plate9_r5_v7.png"] = 16516,
-	["WestHub/nova/tex/plate9_r7_v7.png"] = 16516,
-	["WestHub/nova/tex/plate9_r9_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r12_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r15_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r19_v7.png"] = 19738,
-	["WestHub/nova/tex/rim9_r24_v7.png"] = 25748,
-	["WestHub/nova/tex/rim9_r30_v7.png"] = 34016,
-	["WestHub/nova/tex/rim9_r38_v7.png"] = 46832,
-	["WestHub/nova/tex/rim9_r3_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r5_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r7_v7.png"] = 16516,
-	["WestHub/nova/tex/rim9_r9_v7.png"] = 16516,
-	["WestHub/nova/tex/scan_v7.png"] = 136,
-	["WestHub/nova/tex/shadow9_v7.png"] = 37028,
-	["WestHub/nova/tex/tile9_r12_v7.png"] = 16516,
-	["WestHub/nova/tex/tile9_r15_v7.png"] = 16516,
-	["WestHub/nova/tex/tile9_r19_v7.png"] = 19738,
-	["WestHub/nova/tex/tile9_r24_v7.png"] = 25748,
-	["WestHub/nova/tex/tile9_r30_v7.png"] = 34016,
-	["WestHub/nova/tex/tile9_r38_v7.png"] = 46832,
-	["WestHub/nova/tex/tile9_r3_v7.png"] = 16516,
-	["WestHub/nova/tex/tile9_r5_v7.png"] = 16516,
-	["WestHub/nova/tex/tile9_r7_v7.png"] = 16516,
-	["WestHub/nova/tex/tile9_r9_v7.png"] = 16516,
-	["WestHub/nova/tex/trackshade_v7.png"] = 18548,
-	["WestHub/nova/tex/vignette_v7.png"] = 262488,
-	["WestHub/nova/tick.wav"] = 1146,
-	["WestHub/oldman_v1.mp3"] = 181229,
-	["WestHub/pigrant_v1.mp3"] = 215292,
-	["WestHub/pskin_awpdragon_v1.png"] = 27882,
-	["WestHub/pskin_demonsniper_v1.png"] = 25396,
-	["WestHub/pskin_enma_v1.png"] = 16675,
-	["WestHub/pskin_kawaiib_v1.png"] = 46999,
-	["WestHub/pskin_krnl_v1.png"] = 29077,
-	["WestHub/pskin_oni_v1.png"] = 35736,
-	["WestHub/pskin_pinkdeagle_v1.png"] = 30825,
-	["WestHub/pskin_vandal_v1.png"] = 33792,
-	["WestHub/sc/a2220182642.jpg"] = 13957,
-	["WestHub/sc/a2366840627.jpg"] = 15871,
-	["WestHub/sc/a2367355136.jpg"] = 20059,
-	["WestHub/sc/a2373292805.jpg"] = 10937,
-	["WestHub/sc/a2402609709.jpg"] = 14276,
-	["WestHub/sc/a2416007286.jpg"] = 10935,
-	["WestHub/sc/a2416880817.jpg"] = 11992,
-	["WestHub/sc/a2417720505.jpg"] = 15326,
-	["WestHub/sc/a2418759459.jpg"] = 15022,
-	["WestHub/sc/a2418814074.jpg"] = 7198,
-	["WestHub/sc/a2419394211.jpg"] = 10761,
-	["WestHub/sc/a2419456863.jpg"] = 11277,
-	["WestHub/sc/a2420096901.jpg"] = 19785,
-	["WestHub/sc/a2420352996.jpg"] = 7272,
-	["WestHub/sc/a2420440152.jpg"] = 9122,
-	["WestHub/sc/a2420448186.jpg"] = 7086,
-	["WestHub/sc/a2420662596.jpg"] = 13702,
-	["WestHub/sc/a2420834343.jpg"] = 7317,
-	["WestHub/sc/a2420900928.jpg"] = 20749,
-	["WestHub/sc/a2420928948.jpg"] = 12770,
-	["WestHub/sc/a2421027939.jpg"] = 13833,
-	["WestHub/sc/a2421192081.jpg"] = 20828,
-	["WestHub/sc/a2421201513.jpg"] = 4309,
-	["WestHub/sc/a2421554874.jpg"] = 10145,
-	["WestHub/sc/a2421767340.jpg"] = 13119,
-	["WestHub/sc/a2421767346.jpg"] = 13119,
-	["WestHub/sc/a2421791559.jpg"] = 13490,
-	["WestHub/sc/a2422157244.jpg"] = 10364,
-	["WestHub/sc/a2422346961.jpg"] = 13109,
-	["WestHub/sc/a2422820481.jpg"] = 21285,
-	["WestHub/sc/a2422934694.jpg"] = 14551,
-	["WestHub/sc/a2422949841.jpg"] = 21904,
-	["WestHub/sc/a2422980870.jpg"] = 10715,
-	["WestHub/sc/a2422996002.jpg"] = 11413,
-	["WestHub/sc/a2423105121.jpg"] = 9960,
-	["WestHub/sc/a2423112684.jpg"] = 15392,
-	["WestHub/sc/a2423494587.jpg"] = 17559,
-	["WestHub/sc/a2423495934.jpg"] = 15832,
-	["WestHub/sc/a2423643741.jpg"] = 9711,
-	["WestHub/sc/a2423982906.jpg"] = 10548,
-	["WestHub/sc/a2424260829.jpg"] = 18175,
-	["WestHub/sc/a2424368472.jpg"] = 23691,
-	["WestHub/sc/a2424368484.jpg"] = 23691,
-	["WestHub/sc/a2424491835.jpg"] = 9244,
-	["WestHub/shader_packs_v3.jpg"] = 155106,
-	["WestHub/sky_fx_v6.jpg"] = 32560,
-	["WestHub/texpack/beach_seashells_v1.jpg"] = 1401,
-	["WestHub/texpack/candy_cane_v1.jpg"] = 7274,
-	["WestHub/texpack/classic_studs_v1.jpg"] = 4472,
-	["WestHub/texpack/desert_sbrick_v1.jpg"] = 3523,
-	["WestHub/texpack/halloween_pumpkins_v1.jpg"] = 9990,
-	["WestHub/texpack/jungle_mbrick_v1.jpg"] = 6182,
-	["WestHub/texpack/lava_crust_v1.jpg"] = 7761,
-	["WestHub/texpack/luxury_tufted_v1.jpg"] = 5264,
-	["WestHub/texpack/minecraft_grass_side_v1.png"] = 1337,
-	["WestHub/texpack/nether_glow_v1.png"] = 1732,
-	["WestHub/texpack/realistic_brick_v1.jpg"] = 13399,
-	["WestHub/texpack/sci-fi_grate_v1.jpg"] = 10051,
-	["WestHub/texpack/space_colorgal_v1.jpg"] = 7295,
-	["WestHub/texpack/toon_grass_v1.jpg"] = 7596,
-	["WestHub/texpack/urban_graffiti_v1.jpg"] = 13220,
-	["WestHub/texpack/winter_icebrick_v1.jpg"] = 4954,
-	["WestHub/textures/weather/sky_aurora2-16075.jpg"] = 16075,
-	["WestHub/textures/weather/sky_aurora3-13793.jpg"] = 13793,
-	["WestHub/textures/weather/sky_canyon-12774.jpg"] = 12774,
-	["WestHub/textures/weather/sky_city-12220.jpg"] = 12220,
-	["WestHub/textures/weather/sky_clear-7833.jpg"] = 7833,
-	["WestHub/textures/weather/sky_cumulus-7222.jpg"] = 7222,
-	["WestHub/textures/weather/sky_dusk-6423.jpg"] = 6423,
-	["WestHub/textures/weather/sky_fiery-10441.jpg"] = 10441,
-	["WestHub/textures/weather/sky_golden-6397.jpg"] = 6397,
-	["WestHub/textures/weather/sky_mountains-3763.jpg"] = 3763,
-	["WestHub/textures/weather/sky_neon-5504.jpg"] = 5504,
-	["WestHub/textures/weather/sky_realday-11679.jpg"] = 11679,
-	["WestHub/textures/weather/sky_whiteout-11507.jpg"] = 11507,
-	["WestHub/tv_drun_v1.mp3"] = 92505,
-	["WestHub/tv_idi_v1.mp3"] = 62781,
-	["WestHub/tv_mel_v1.mp3"] = 160104,
-	["WestHub/tv_noise_v1.png"] = 4316,
-	["WestHub/ugotthat_v1.mp3"] = 188439,
+	["WestHub/westhub_logo.png"] = {"pulse_assets_v2_01.txt", 1, 1144452, 858337},
+	["WestHub/trolly_oldman_pose.bin"] = {"pulse_assets_v2_01.txt", 1144453, 1171452, 20250},
+	["WestHub/trolly_hwdance_pose.bin"] = {"pulse_assets_v2_01.txt", 1171453, 1195372, 17940},
+	["WestHub/aura_prev1_v4.jpg"] = {"pulse_assets_v2_01.txt", 1195373, 1392512, 147855},
+	["WestHub/aura_prev2_v4.jpg"] = {"pulse_assets_v2_02.txt", 1, 212232, 159173},
+	["WestHub/aura_prev3_v4.jpg"] = {"pulse_assets_v2_02.txt", 212233, 286568, 55750},
+	["WestHub/busik_v1.mp3"] = {"pulse_assets_v2_02.txt", 286569, 444024, 118090},
+	["WestHub/cache/aura_data.98e13184.txt"] = {"pulse_assets_v2_03.txt", 1, 1225316, 918986},
+	["WestHub/cache/skins_db.16177a2f.txt"] = {"pulse_assets_v2_04.txt", 1, 559912, 419933},
+	["WestHub/esp-arrow-fill-867.png"] = {"pulse_assets_v2_04.txt", 559913, 561068, 867},
+	["WestHub/esp-arrow-rim-958.png"] = {"pulse_assets_v2_04.txt", 561069, 562348, 958},
+	["WestHub/esp-arrow-shade-3487.png"] = {"pulse_assets_v2_04.txt", 562349, 567000, 3487},
+	["WestHub/esp_presets_v3.jpg"] = {"pulse_assets_v2_04.txt", 567001, 771796, 153595},
+	["WestHub/hwdance_v1.mp3"] = {"pulse_assets_v2_04.txt", 771797, 980000, 156151},
+	["WestHub/killfx_bolt_v2.png"] = {"pulse_assets_v2_04.txt", 980001, 998808, 14104},
+	["WestHub/killfx_burn_v2.png"] = {"pulse_assets_v2_04.txt", 998809, 1022872, 18046},
+	["WestHub/killfx_cracks_v2.png"] = {"pulse_assets_v2_04.txt", 1022873, 1042244, 14527},
+	["WestHub/killfx_ringEdge_v2.png"] = {"pulse_assets_v2_04.txt", 1042245, 1061364, 14338},
+	["WestHub/killfx_star_v2.png"] = {"pulse_assets_v2_04.txt", 1061365, 1087632, 19701},
+	["WestHub/killfx_vortex_v2.png"] = {"pulse_assets_v2_04.txt", 1087633, 1121584, 25463},
+	["WestHub/nova/click.wav"] = {"pulse_assets_v2_04.txt", 1121585, 1125760, 3130},
+	["WestHub/nova/close.wav"] = {"pulse_assets_v2_04.txt", 1125761, 1136404, 7982},
+	["WestHub/nova/hover.wav"] = {"pulse_assets_v2_04.txt", 1136405, 1138520, 1586},
+	["WestHub/nova/notify.wav"] = {"pulse_assets_v2_04.txt", 1138521, 1165040, 19888},
+	["WestHub/nova/off.wav"] = {"pulse_assets_v2_04.txt", 1165041, 1172156, 5336},
+	["WestHub/nova/on.wav"] = {"pulse_assets_v2_04.txt", 1172157, 1179272, 5336},
+	["WestHub/nova/open.wav"] = {"pulse_assets_v2_04.txt", 1179273, 1192268, 9746},
+	["WestHub/nova/pulse_logo_v2.png"] = {"pulse_assets_v2_04.txt", 1192269, 1227576, 26479},
+	["WestHub/nova/tex/checker_v7.png"] = {"pulse_assets_v2_04.txt", 1227577, 1229056, 1108},
+	["WestHub/nova/tex/dots_v7.png"] = {"pulse_assets_v2_04.txt", 1229057, 1232252, 2396},
+	["WestHub/nova/tex/gloss9_r12_v7.png"] = {"pulse_assets_v2_04.txt", 1232253, 1254276, 16516},
+	["WestHub/nova/tex/gloss9_r15_v7.png"] = {"pulse_assets_v2_04.txt", 1254277, 1276300, 16516},
+	["WestHub/nova/tex/gloss9_r19_v7.png"] = {"pulse_assets_v2_04.txt", 1276301, 1302620, 19738},
+	["WestHub/nova/tex/gloss9_r24_v7.png"] = {"pulse_assets_v2_04.txt", 1302621, 1336952, 25748},
+	["WestHub/nova/tex/gloss9_r30_v7.png"] = {"pulse_assets_v2_04.txt", 1336953, 1382308, 34016},
+	["WestHub/nova/tex/gloss9_r38_v7.png"] = {"pulse_assets_v2_05.txt", 1, 62444, 46832},
+	["WestHub/nova/tex/gloss9_r3_v7.png"] = {"pulse_assets_v2_05.txt", 62445, 84468, 16516},
+	["WestHub/nova/tex/gloss9_r5_v7.png"] = {"pulse_assets_v2_05.txt", 84469, 106492, 16516},
+	["WestHub/nova/tex/gloss9_r7_v7.png"] = {"pulse_assets_v2_05.txt", 106493, 128516, 16516},
+	["WestHub/nova/tex/gloss9_r9_v7.png"] = {"pulse_assets_v2_05.txt", 128517, 150540, 16516},
+	["WestHub/nova/tex/glow_v7.png"] = {"pulse_assets_v2_05.txt", 150541, 500524, 262488},
+	["WestHub/nova/tex/grain_v7.png"] = {"pulse_assets_v2_05.txt", 500525, 588176, 65737},
+	["WestHub/nova/tex/knob_v7.png"] = {"pulse_assets_v2_05.txt", 588177, 675828, 65737},
+	["WestHub/nova/tex/meshA_v7.png"] = {"pulse_assets_v2_05.txt", 675829, 894600, 164078},
+	["WestHub/nova/tex/meshB_v7.png"] = {"pulse_assets_v2_05.txt", 894601, 1113372, 164078},
+	["WestHub/nova/tex/pillfill_v7.png"] = {"pulse_assets_v2_05.txt", 1113373, 1138104, 18548},
+	["WestHub/nova/tex/plate9_r12_v7.png"] = {"pulse_assets_v2_05.txt", 1138105, 1160128, 16516},
+	["WestHub/nova/tex/plate9_r15_v7.png"] = {"pulse_assets_v2_05.txt", 1160129, 1182152, 16516},
+	["WestHub/nova/tex/plate9_r19_v7.png"] = {"pulse_assets_v2_05.txt", 1182153, 1208472, 19738},
+	["WestHub/nova/tex/plate9_r24_v7.png"] = {"pulse_assets_v2_05.txt", 1208473, 1242804, 25748},
+	["WestHub/nova/tex/plate9_r30_v7.png"] = {"pulse_assets_v2_05.txt", 1242805, 1288160, 34016},
+	["WestHub/nova/tex/plate9_r38_v7.png"] = {"pulse_assets_v2_05.txt", 1288161, 1350604, 46832},
+	["WestHub/nova/tex/plate9_r3_v7.png"] = {"pulse_assets_v2_05.txt", 1350605, 1372628, 16516},
+	["WestHub/nova/tex/plate9_r5_v7.png"] = {"pulse_assets_v2_05.txt", 1372629, 1394652, 16516},
+	["WestHub/nova/tex/plate9_r7_v7.png"] = {"pulse_assets_v2_06.txt", 1, 22024, 16516},
+	["WestHub/nova/tex/plate9_r9_v7.png"] = {"pulse_assets_v2_06.txt", 22025, 44048, 16516},
+	["WestHub/nova/tex/rim9_r12_v7.png"] = {"pulse_assets_v2_06.txt", 44049, 66072, 16516},
+	["WestHub/nova/tex/rim9_r15_v7.png"] = {"pulse_assets_v2_06.txt", 66073, 88096, 16516},
+	["WestHub/nova/tex/rim9_r19_v7.png"] = {"pulse_assets_v2_06.txt", 88097, 114416, 19738},
+	["WestHub/nova/tex/rim9_r24_v7.png"] = {"pulse_assets_v2_06.txt", 114417, 148748, 25748},
+	["WestHub/nova/tex/rim9_r30_v7.png"] = {"pulse_assets_v2_06.txt", 148749, 194104, 34016},
+	["WestHub/nova/tex/rim9_r38_v7.png"] = {"pulse_assets_v2_06.txt", 194105, 256548, 46832},
+	["WestHub/nova/tex/rim9_r3_v7.png"] = {"pulse_assets_v2_06.txt", 256549, 278572, 16516},
+	["WestHub/nova/tex/rim9_r5_v7.png"] = {"pulse_assets_v2_06.txt", 278573, 300596, 16516},
+	["WestHub/nova/tex/rim9_r7_v7.png"] = {"pulse_assets_v2_06.txt", 300597, 322620, 16516},
+	["WestHub/nova/tex/rim9_r9_v7.png"] = {"pulse_assets_v2_06.txt", 322621, 344644, 16516},
+	["WestHub/nova/tex/scan_v7.png"] = {"pulse_assets_v2_06.txt", 344645, 344828, 136},
+	["WestHub/nova/tex/shadow9_v7.png"] = {"pulse_assets_v2_06.txt", 344829, 394200, 37028},
+	["WestHub/nova/tex/tile9_r12_v7.png"] = {"pulse_assets_v2_06.txt", 394201, 416224, 16516},
+	["WestHub/nova/tex/tile9_r15_v7.png"] = {"pulse_assets_v2_06.txt", 416225, 438248, 16516},
+	["WestHub/nova/tex/tile9_r19_v7.png"] = {"pulse_assets_v2_06.txt", 438249, 464568, 19738},
+	["WestHub/nova/tex/tile9_r24_v7.png"] = {"pulse_assets_v2_06.txt", 464569, 498900, 25748},
+	["WestHub/nova/tex/tile9_r30_v7.png"] = {"pulse_assets_v2_06.txt", 498901, 544256, 34016},
+	["WestHub/nova/tex/tile9_r38_v7.png"] = {"pulse_assets_v2_06.txt", 544257, 606700, 46832},
+	["WestHub/nova/tex/tile9_r3_v7.png"] = {"pulse_assets_v2_06.txt", 606701, 628724, 16516},
+	["WestHub/nova/tex/tile9_r5_v7.png"] = {"pulse_assets_v2_06.txt", 628725, 650748, 16516},
+	["WestHub/nova/tex/tile9_r7_v7.png"] = {"pulse_assets_v2_06.txt", 650749, 672772, 16516},
+	["WestHub/nova/tex/tile9_r9_v7.png"] = {"pulse_assets_v2_06.txt", 672773, 694796, 16516},
+	["WestHub/nova/tex/trackshade_v7.png"] = {"pulse_assets_v2_06.txt", 694797, 719528, 18548},
+	["WestHub/nova/tex/vignette_v7.png"] = {"pulse_assets_v2_06.txt", 719529, 1069512, 262488},
+	["WestHub/nova/tick.wav"] = {"pulse_assets_v2_06.txt", 1069513, 1071040, 1146},
+	["WestHub/oldman_v1.mp3"] = {"pulse_assets_v2_06.txt", 1071041, 1312680, 181229},
+	["WestHub/pigrant_v1.mp3"] = {"pulse_assets_v2_07.txt", 1, 287056, 215292},
+	["WestHub/pskin_awpdragon_v1.png"] = {"pulse_assets_v2_07.txt", 287057, 324232, 27882},
+	["WestHub/pskin_demonsniper_v1.png"] = {"pulse_assets_v2_07.txt", 324233, 358096, 25396},
+	["WestHub/pskin_enma_v1.png"] = {"pulse_assets_v2_07.txt", 358097, 380332, 16675},
+	["WestHub/pskin_kawaiib_v1.png"] = {"pulse_assets_v2_07.txt", 380333, 443000, 46999},
+	["WestHub/pskin_krnl_v1.png"] = {"pulse_assets_v2_07.txt", 443001, 481772, 29077},
+	["WestHub/pskin_oni_v1.png"] = {"pulse_assets_v2_07.txt", 481773, 529420, 35736},
+	["WestHub/pskin_pinkdeagle_v1.png"] = {"pulse_assets_v2_07.txt", 529421, 570520, 30825},
+	["WestHub/pskin_vandal_v1.png"] = {"pulse_assets_v2_07.txt", 570521, 615576, 33792},
+	["WestHub/sc/a2220182642.jpg"] = {"pulse_assets_v2_07.txt", 615577, 634188, 13957},
+	["WestHub/sc/a2366840627.jpg"] = {"pulse_assets_v2_07.txt", 634189, 655352, 15871},
+	["WestHub/sc/a2367355136.jpg"] = {"pulse_assets_v2_07.txt", 655353, 682100, 20059},
+	["WestHub/sc/a2373292805.jpg"] = {"pulse_assets_v2_07.txt", 682101, 696684, 10937},
+	["WestHub/sc/a2402609709.jpg"] = {"pulse_assets_v2_07.txt", 696685, 715720, 14276},
+	["WestHub/sc/a2416007286.jpg"] = {"pulse_assets_v2_07.txt", 715721, 730300, 10935},
+	["WestHub/sc/a2416880817.jpg"] = {"pulse_assets_v2_07.txt", 730301, 746292, 11992},
+	["WestHub/sc/a2417720505.jpg"] = {"pulse_assets_v2_07.txt", 746293, 766728, 15326},
+	["WestHub/sc/a2418759459.jpg"] = {"pulse_assets_v2_07.txt", 766729, 786760, 15022},
+	["WestHub/sc/a2418814074.jpg"] = {"pulse_assets_v2_07.txt", 786761, 796360, 7198},
+	["WestHub/sc/a2419394211.jpg"] = {"pulse_assets_v2_07.txt", 796361, 810708, 10761},
+	["WestHub/sc/a2419456863.jpg"] = {"pulse_assets_v2_07.txt", 810709, 825744, 11277},
+	["WestHub/sc/a2420096901.jpg"] = {"pulse_assets_v2_07.txt", 825745, 852124, 19785},
+	["WestHub/sc/a2420352996.jpg"] = {"pulse_assets_v2_07.txt", 852125, 861820, 7272},
+	["WestHub/sc/a2420440152.jpg"] = {"pulse_assets_v2_07.txt", 861821, 873984, 9122},
+	["WestHub/sc/a2420448186.jpg"] = {"pulse_assets_v2_07.txt", 873985, 883432, 7086},
+	["WestHub/sc/a2420662596.jpg"] = {"pulse_assets_v2_07.txt", 883433, 901704, 13702},
+	["WestHub/sc/a2420834343.jpg"] = {"pulse_assets_v2_07.txt", 901705, 911460, 7317},
+	["WestHub/sc/a2420900928.jpg"] = {"pulse_assets_v2_07.txt", 911461, 939128, 20749},
+	["WestHub/sc/a2420928948.jpg"] = {"pulse_assets_v2_07.txt", 939129, 956156, 12770},
+	["WestHub/sc/a2421027939.jpg"] = {"pulse_assets_v2_07.txt", 956157, 974600, 13833},
+	["WestHub/sc/a2421192081.jpg"] = {"pulse_assets_v2_07.txt", 974601, 1002372, 20828},
+	["WestHub/sc/a2421201513.jpg"] = {"pulse_assets_v2_07.txt", 1002373, 1008120, 4309},
+	["WestHub/sc/a2421554874.jpg"] = {"pulse_assets_v2_07.txt", 1008121, 1021648, 10145},
+	["WestHub/sc/a2421767340.jpg"] = {"pulse_assets_v2_07.txt", 1021649, 1039140, 13119},
+	["WestHub/sc/a2421767346.jpg"] = {"pulse_assets_v2_07.txt", 1039141, 1056632, 13119},
+	["WestHub/sc/a2421791559.jpg"] = {"pulse_assets_v2_07.txt", 1056633, 1074620, 13490},
+	["WestHub/sc/a2422157244.jpg"] = {"pulse_assets_v2_07.txt", 1074621, 1088440, 10364},
+	["WestHub/sc/a2422346961.jpg"] = {"pulse_assets_v2_07.txt", 1088441, 1105920, 13109},
+	["WestHub/sc/a2422820481.jpg"] = {"pulse_assets_v2_07.txt", 1105921, 1134300, 21285},
+	["WestHub/sc/a2422934694.jpg"] = {"pulse_assets_v2_07.txt", 1134301, 1153704, 14551},
+	["WestHub/sc/a2422949841.jpg"] = {"pulse_assets_v2_07.txt", 1153705, 1182912, 21904},
+	["WestHub/sc/a2422980870.jpg"] = {"pulse_assets_v2_07.txt", 1182913, 1197200, 10715},
+	["WestHub/sc/a2422996002.jpg"] = {"pulse_assets_v2_07.txt", 1197201, 1212420, 11413},
+	["WestHub/sc/a2423105121.jpg"] = {"pulse_assets_v2_07.txt", 1212421, 1225700, 9960},
+	["WestHub/sc/a2423112684.jpg"] = {"pulse_assets_v2_07.txt", 1225701, 1246224, 15392},
+	["WestHub/sc/a2423494587.jpg"] = {"pulse_assets_v2_07.txt", 1246225, 1269636, 17559},
+	["WestHub/sc/a2423495934.jpg"] = {"pulse_assets_v2_07.txt", 1269637, 1290748, 15832},
+	["WestHub/sc/a2423643741.jpg"] = {"pulse_assets_v2_07.txt", 1290749, 1303696, 9711},
+	["WestHub/sc/a2423982906.jpg"] = {"pulse_assets_v2_07.txt", 1303697, 1317760, 10548},
+	["WestHub/sc/a2424260829.jpg"] = {"pulse_assets_v2_07.txt", 1317761, 1341996, 18175},
+	["WestHub/sc/a2424368472.jpg"] = {"pulse_assets_v2_07.txt", 1341997, 1373584, 23691},
+	["WestHub/sc/a2424368484.jpg"] = {"pulse_assets_v2_08.txt", 1, 31588, 23691},
+	["WestHub/sc/a2424491835.jpg"] = {"pulse_assets_v2_08.txt", 31589, 43916, 9244},
+	["WestHub/shader_packs_v3.jpg"] = {"pulse_assets_v2_08.txt", 43917, 250724, 155106},
+	["WestHub/sky_fx_v6.jpg"] = {"pulse_assets_v2_08.txt", 250725, 294140, 32560},
+	["WestHub/texpack/beach_seashells_v1.jpg"] = {"pulse_assets_v2_08.txt", 294141, 296008, 1401},
+	["WestHub/texpack/candy_cane_v1.jpg"] = {"pulse_assets_v2_08.txt", 296009, 305708, 7274},
+	["WestHub/texpack/classic_studs_v1.jpg"] = {"pulse_assets_v2_08.txt", 305709, 311672, 4472},
+	["WestHub/texpack/desert_sbrick_v1.jpg"] = {"pulse_assets_v2_08.txt", 311673, 316372, 3523},
+	["WestHub/texpack/halloween_pumpkins_v1.jpg"] = {"pulse_assets_v2_08.txt", 316373, 329692, 9990},
+	["WestHub/texpack/jungle_mbrick_v1.jpg"] = {"pulse_assets_v2_08.txt", 329693, 337936, 6182},
+	["WestHub/texpack/lava_crust_v1.jpg"] = {"pulse_assets_v2_08.txt", 337937, 348284, 7761},
+	["WestHub/texpack/luxury_tufted_v1.jpg"] = {"pulse_assets_v2_08.txt", 348285, 355304, 5264},
+	["WestHub/texpack/minecraft_grass_side_v1.png"] = {"pulse_assets_v2_08.txt", 355305, 357088, 1337},
+	["WestHub/texpack/nether_glow_v1.png"] = {"pulse_assets_v2_08.txt", 357089, 359400, 1732},
+	["WestHub/texpack/realistic_brick_v1.jpg"] = {"pulse_assets_v2_08.txt", 359401, 377268, 13399},
+	["WestHub/texpack/sci-fi_grate_v1.jpg"] = {"pulse_assets_v2_08.txt", 377269, 390672, 10051},
+	["WestHub/texpack/space_colorgal_v1.jpg"] = {"pulse_assets_v2_08.txt", 390673, 400400, 7295},
+	["WestHub/texpack/toon_grass_v1.jpg"] = {"pulse_assets_v2_08.txt", 400401, 410528, 7596},
+	["WestHub/texpack/urban_graffiti_v1.jpg"] = {"pulse_assets_v2_08.txt", 410529, 428156, 13220},
+	["WestHub/texpack/winter_icebrick_v1.jpg"] = {"pulse_assets_v2_08.txt", 428157, 434764, 4954},
+	["WestHub/textures/weather/sky_aurora2-16075.jpg"] = {"pulse_assets_v2_08.txt", 434765, 456200, 16075},
+	["WestHub/textures/weather/sky_aurora3-13793.jpg"] = {"pulse_assets_v2_08.txt", 456201, 474592, 13793},
+	["WestHub/textures/weather/sky_canyon-12774.jpg"] = {"pulse_assets_v2_08.txt", 474593, 491624, 12774},
+	["WestHub/textures/weather/sky_city-12220.jpg"] = {"pulse_assets_v2_08.txt", 491625, 507920, 12220},
+	["WestHub/textures/weather/sky_clear-7833.jpg"] = {"pulse_assets_v2_08.txt", 507921, 518364, 7833},
+	["WestHub/textures/weather/sky_cumulus-7222.jpg"] = {"pulse_assets_v2_08.txt", 518365, 527996, 7222},
+	["WestHub/textures/weather/sky_dusk-6423.jpg"] = {"pulse_assets_v2_08.txt", 527997, 536560, 6423},
+	["WestHub/textures/weather/sky_fiery-10441.jpg"] = {"pulse_assets_v2_08.txt", 536561, 550484, 10441},
+	["WestHub/textures/weather/sky_golden-6397.jpg"] = {"pulse_assets_v2_08.txt", 550485, 559016, 6397},
+	["WestHub/textures/weather/sky_mountains-3763.jpg"] = {"pulse_assets_v2_08.txt", 559017, 564036, 3763},
+	["WestHub/textures/weather/sky_neon-5504.jpg"] = {"pulse_assets_v2_08.txt", 564037, 571376, 5504},
+	["WestHub/textures/weather/sky_realday-11679.jpg"] = {"pulse_assets_v2_08.txt", 571377, 586948, 11679},
+	["WestHub/textures/weather/sky_whiteout-11507.jpg"] = {"pulse_assets_v2_08.txt", 586949, 602292, 11507},
+	["WestHub/tv_drun_v1.mp3"] = {"pulse_assets_v2_08.txt", 602293, 725632, 92505},
+	["WestHub/tv_idi_v1.mp3"] = {"pulse_assets_v2_08.txt", 725633, 809340, 62781},
+	["WestHub/tv_mel_v1.mp3"] = {"pulse_assets_v2_08.txt", 809341, 1022812, 160104},
+	["WestHub/tv_noise_v1.png"] = {"pulse_assets_v2_08.txt", 1022813, 1028568, 4316},
+	["WestHub/ugotthat_v1.mp3"] = {"pulse_assets_v2_08.txt", 1028569, 1279820, 188439},
 }
 
 local OfflineFiles = {}
 OfflineFiles.resources = EMBEDDED_FILES
 
 function OfflineFiles.create(host, encodedFiles)
-	local packagedResources = encodedFiles == nil or encodedFiles == EMBEDDED_FILES
 	encodedFiles = encodedFiles or EMBEDDED_FILES
 
 	host = {
 		readfile = host.readfile, writefile = host.writefile, isfile = host.isfile,
 		makefolder = host.makefolder, isfolder = host.isfolder,
 		getcustomasset = host.getcustomasset or host.getsynasset,
+		fetchPack = host.fetchPack, wait = host.wait,
 	}
-
-	if packagedResources then
-		assert(type(host.readfile) == "function" and type(host.isfile) == "function",
-			"Packaged resources require local readfile/isfile support")
-		local markerPath = "PulseHubOffline/ASSETS_V1.txt"
-		assert(host.isfile(markerPath), "Missing PulseHubOffline assets folder in the local workspace")
-		assert(host.readfile(markerPath) == "WestHub_optimized_4467164c", "Wrong PulseHubOffline assets package version")
-	end
 
 	local decodedFiles = {}
 	local modifiedFiles = {}
 	local exportedFiles = {}
 	local assetHandles = {}
+	local diskReady = {}
+	local packData, packBusy, packErrors = {}, {}, {}
 	local files = {}
+
+	local function readLocal(path)
+		if type(host.isfile) ~= "function" or type(host.readfile) ~= "function" then return nil end
+		local ok, data = pcall(function()
+			if host.isfile(path) then return host.readfile(path) end
+		end)
+		return ok and type(data) == "string" and data or nil
+	end
+
+	local function tryCache(path, data)
+		if type(host.writefile) ~= "function" then return false end
+		return pcall(function()
+			OfflineFiles._makeFolders(host, path)
+			host.writefile(path, data)
+		end)
+	end
+
+	local function validPack(body, expected)
+		if type(body) ~= "string" then return nil end
+		if #body ~= expected then body = body:gsub("[\r\n]+$", "") end
+		if #body ~= expected then return nil end
+		if body:find("[^A-Za-z0-9+/=]") then return nil end
+		return body
+	end
+
+	local function obtainPack(name)
+		local expected = ASSET_PACK_LENGTHS[name]
+		assert(expected, "Unknown asset pack: " .. tostring(name))
+		if packData[name] then return packData[name] end
+		if packBusy[name] then
+			assert(type(host.wait) == "function", "Asset pack is already loading: " .. name)
+			while packBusy[name] do host.wait(0.05) end
+			if packData[name] then return packData[name] end
+		end
+		local failure = packErrors[name]
+		if failure and os.clock() - failure.time < 3 then error(failure.message, 0) end
+		packBusy[name] = true
+		local ok, body = pcall(function()
+			local cachePath = OfflineFiles._physicalPath("auto_assets_v2/" .. name)
+			local cached = validPack(readLocal(cachePath), expected)
+			if cached then return cached end
+			assert(type(host.fetchPack) == "function", "Asset download is not available")
+			local lastError = "empty or incomplete response"
+			for attempt = 1, 2 do
+				local fetched, response = pcall(host.fetchPack, name)
+				local contents = fetched and validPack(response, expected) or nil
+				if contents then
+					tryCache(cachePath, contents)
+					return contents
+				end
+				lastError = fetched and ("invalid response; expected " .. expected .. " bytes") or tostring(response)
+				if attempt == 1 and type(host.wait) == "function" then host.wait(0.4) end
+			end
+			error("Cannot load GitHub asset pack " .. name .. ": " .. lastError, 0)
+		end)
+		packBusy[name] = nil
+		if not ok then
+			packErrors[name] = {time = os.clock(), message = tostring(body)}
+			error(tostring(body), 0)
+		end
+		packData[name] = body
+		packErrors[name] = nil
+		return body
+	end
 
 	function files.isfile(path)
 		path = OfflineFiles._pathKey(path)
@@ -5389,10 +5457,7 @@ function OfflineFiles.create(host, encodedFiles)
 		if modifiedFiles[path] ~= nil then
 			return true
 		end
-		local resource = encodedFiles[path]
-		if type(resource) == "number" then
-			return host.isfile and host.isfile(OfflineFiles._physicalPath(path)) or false
-		elseif resource ~= nil then
+		if encodedFiles[path] ~= nil then
 			return true
 		end
 
@@ -5409,13 +5474,17 @@ function OfflineFiles.create(host, encodedFiles)
 		local resource = encodedFiles[path]
 		if resource ~= nil then
 			if decodedFiles[path] == nil then
-				if type(resource) == "number" then
+				if type(resource) == "table" then
 					local physicalPath = OfflineFiles._physicalPath(path)
-					assert(host.readfile and host.isfile and host.isfile(physicalPath),
-						"Missing packaged resource: " .. physicalPath)
-					local contents = host.readfile(physicalPath)
-					assert(type(contents) == "string" and #contents == resource,
-						"Invalid packaged resource length: " .. physicalPath)
+					local contents = readLocal(physicalPath)
+					if contents and #contents == resource[4] then
+						diskReady[path] = true
+					else
+						local pack = obtainPack(resource[1])
+						local encoded = pack:sub(resource[2], resource[3])
+						contents = buffer.tostring(OfflineFiles._decodeBuffer(encoded))
+						assert(#contents == resource[4], "Invalid downloaded resource length: " .. path)
+					end
 					decodedFiles[path] = contents
 				else
 					decodedFiles[path] = buffer.tostring(OfflineFiles._decodeBuffer(resource))
@@ -5437,6 +5506,7 @@ function OfflineFiles.create(host, encodedFiles)
 		modifiedFiles[path] = contents
 		exportedFiles[path] = nil
 		assetHandles[path] = nil
+		diskReady[path] = nil
 
 		if host.writefile then
 			local target = OfflineFiles._physicalPath(path)
@@ -5478,12 +5548,12 @@ function OfflineFiles.create(host, encodedFiles)
 		local target = OfflineFiles._physicalPath(path)
 
 		if not exportedFiles[path] then
-			if type(encodedFiles[path]) == "number" and modifiedFiles[path] == nil then
-				assert(host.isfile and host.isfile(target), "Missing packaged media: " .. target)
-			else
-				assert(type(host.writefile) == "function", "Executor needs writefile for generated media")
+			local contents = files.readfile(path)
+			if not diskReady[path] then
+				assert(type(host.writefile) == "function", "Executor needs writefile for local media")
 				OfflineFiles._makeFolders(host, target)
-				host.writefile(target, files.readfile(path))
+				host.writefile(target, contents)
+				diskReady[path] = true
 			end
 			exportedFiles[path] = true
 		end
@@ -6341,6 +6411,11 @@ function OfflineEnvironment.create(host, hostGame)
 		readfile = lookup("readfile"), writefile = lookup("writefile"), isfile = lookup("isfile"),
 		makefolder = lookup("makefolder"), isfolder = lookup("isfolder"),
 		getcustomasset = lookup("getcustomasset") or lookup("getsynasset"),
+		fetchPack = function(name)
+			assert(ASSET_PACK_LENGTHS[name], "Unknown asset pack")
+			return hostGame:HttpGet("https://raw.githubusercontent.com/holybadd4/westhub/main/" .. name)
+		end,
+		wait = environment.task and environment.task.wait,
 	})
 
 	for name, callback in files do
