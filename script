@@ -22198,14 +22198,50 @@ function FarmState.containers(context, state, now)
 	return containers
 end
 
+-- A missing cached role is not necessarily a spectator: confirm that the local
+-- player is alive and their in-round coin-bag UI is genuinely visible.
+function FarmState.activeBag(context, state)
+	local ok, visible = pcall(function()
+		local now = context.environment.tick()
+		if not state.bag or not state.bag.Parent or now - (state.bagAt or 0) > 1 then
+			state.bagAt = now
+			FarmState.refreshBag(context, state)
+		end
+		local bag = state.bag
+		if not bag or not bag.Parent or not bag:IsA("GuiObject") then return false end
+		local gui = context.player:FindFirstChild("PlayerGui")
+		if not gui then return false end
+		local current = bag
+		while current and current ~= gui do
+			if current:IsA("GuiObject") and not current.Visible then return false end
+			if current:IsA("ScreenGui") and not current.Enabled then return false end
+			current = current.Parent
+		end
+		return current == gui
+	end)
+	return ok and visible == true
+end
+
 function FarmState.canFarm(context, state, roles)
-	if context.environment.getgenv().__pulseRoleFarmHold or type(roles) ~= "table" then return false end
+	if context.environment.getgenv().__pulseRoleFarmHold then return false, "role_farm_hold" end
+	if type(roles) ~= "table" then return false, "roles_unavailable" end
 	local role = roles[context.player.Name]
-	if not role or not role.Role then return false end
-	if role.Dead ~= true and role.Killed ~= true then return true end
+	if type(role) ~= "table" or not role.Role then
+		if type(role) == "table" and (role.Dead == true or role.Killed == true) then return false, "role_dead" end
+		local character = context.player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local fast = context.configuration.farm.method == "Fast"
+		if fast and state.round and state.coinsStarted > 0 and humanoid and humanoid.Health > 0
+			and FarmState.activeBag(context, state) then
+			return true, "active_bag_role_pending"
+		end
+		return false, "missing_role"
+	end
+	if role.Dead ~= true and role.Killed ~= true then return true, "role_active" end
 	local character = context.player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return FARM_ROLES[tostring(role.Role)] == true and humanoid ~= nil and humanoid.Health > 0
+	local aliveEventRole = FARM_ROLES[tostring(role.Role)] == true and humanoid ~= nil and humanoid.Health > 0
+	return aliveEventRole, aliveEventRole and "event_role_active" or "role_dead"
 end
 
 local FarmMotion = {}
@@ -23172,7 +23208,15 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 			break
 		end
 		local ok, roles = pcall(context.roles)
-		state.active = state.enabled and alive and ok and FarmState.canFarm(context, state, roles) or false
+		if not state.enabled then
+			state.active, motion.blockReason = false, "disabled"
+		elseif not alive then
+			state.active, motion.blockReason = false, "character_not_alive"
+		elseif not ok then
+			state.active, motion.blockReason = false, "roles_error"
+		else
+			state.active, motion.blockReason = FarmState.canFarm(context, state, roles)
+		end
 	end
 	if state.enabled and state.round and alive and not state.active and motion.phase ~= "idle" then
 		motion.cfLost = motion.cfLost or now
@@ -23351,6 +23395,7 @@ function FarmRuntime.install(context)
 	api.getSession = function() return state.session end
 	api.getTotal = function() return state.total end
 	api.getRate = function() return state.rate end
+	api.getBlockReason = function() return motion.blockReason or "not_checked" end
 	api.getStatus = function()
 		if not state.round then return "waiting" end
 		if not state.active then return "spectating" end
