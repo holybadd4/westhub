@@ -287,7 +287,7 @@ function Layout.create()
 		["Performance"] = "cpu",
 		["Player"] = "disc-3",
 		["Presets"] = "sparkles",
-		["West Hub"] = "info",
+		["WestHub"] = "info",
 		["Scenes"] = "clapperboard",
 		["Screen"] = "scan",
 		["Server"] = "server",
@@ -401,7 +401,7 @@ function PulseWindow.create(environment, nova, layout, parent)
 	end
 
 	local window = nova:CreateWindow({
-		Title = "West Hub", Subtitle = "Murder Mystery 2", Footer = "v1.1", Initial = "W",
+		Title = "WestHub", Subtitle = "Murder Mystery 2", Footer = "v1.1", Initial = "W",
 		GuiName = "WestMM2Hub", Parent = parent, Logo = logoAsset,
 		LogoGlow = environment.Color3.fromRGB(255, 122, 26), Accent = environment.Color3.fromRGB(214, 68, 88),
 		Size = environment.Vector2.new(812, 584), Key = environment.Enum.KeyCode.LeftControl,
@@ -1515,6 +1515,60 @@ function Movement.install(context)
 		Text = "Anti-Fling", Default = context.defaults.antiFling,
 		Callback = function(enabled) settings.antiFling = not not enabled end,
 	})
+end
+
+function Movement.installAntiFling(context)
+	local environment, player, settings = context.environment, context.player, context.configuration
+	local connection
+	local lastRoot, lastPosition = nil, nil
+	local MAX_LINEAR_SPEED, MAX_ANGULAR_SPEED, MAX_STEP_DISTANCE = 95, 85, 32
+
+	local function protect()
+		if not settings.antiFling then
+			lastRoot, lastPosition = nil, nil
+			return
+		end
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not root or not humanoid or humanoid.Health <= 0 then
+			lastRoot, lastPosition = nil, nil
+			return
+		end
+
+		local velocity, angular = root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
+		local speed = velocity.Magnitude
+		local spin = angular.Magnitude
+		local displacement = lastRoot == root and lastPosition and (root.Position - lastPosition).Magnitude or 0
+		local suspicious = speed > MAX_LINEAR_SPEED or spin > MAX_ANGULAR_SPEED
+			or displacement > MAX_STEP_DISTANCE
+
+		if suspicious then
+			pcall(function()
+				root.AssemblyLinearVelocity = environment.Vector3.zero
+				root.AssemblyAngularVelocity = environment.Vector3.zero
+			end)
+			for _, part in ipairs(character:GetDescendants()) do
+				if part:IsA("BasePart") and part ~= root then
+					pcall(function()
+						if part.AssemblyLinearVelocity.Magnitude > MAX_LINEAR_SPEED then
+							part.AssemblyLinearVelocity = environment.Vector3.zero
+						end
+						if part.AssemblyAngularVelocity.Magnitude > MAX_ANGULAR_SPEED then
+							part.AssemblyAngularVelocity = environment.Vector3.zero
+						end
+					end)
+				end
+			end
+		end
+		lastRoot, lastPosition = root, root.Position
+	end
+
+	connection = context.connect(context.runService.Heartbeat, protect)
+	return function()
+		if connection then pcall(function() connection:Disconnect() end) end
+		lastRoot, lastPosition = nil, nil
+	end
 end
 
 function Movement.installNoclip(context)
@@ -5588,7 +5642,7 @@ function OfflineFiles._pathKey(path)
 end
 
 function OfflineFiles._physicalPath(path)
-	return "PulseHubOffline/" .. OfflineFiles._pathKey(path)
+	return "WestHubOffline/" .. OfflineFiles._pathKey(path)
 end
 
 function OfflineFiles._makeFolders(host, path)
@@ -7062,7 +7116,7 @@ function TradeValues.tradePanel(state, container, give, get, knownGive, countGiv
 	local width, height = panel.AbsoluteSize.X / uiScale, panel.AbsoluteSize.Y / uiScale
 	if width < 40 or height < 30 then return end
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local texts = ({ru = {"ОТДАЁШЬ", "ПОЛУЧАЕШЬ", "ВЫГОДНО", "НЕВЫГОДНО", "РџРћР РћР’РќРЈ", "предм.", "без цены", "инвентарь", "мин", "ч"},
+	local texts = ({ru = {"ОТДАЁШЬ", "ПОЛУЧАЕШЬ", "ВЫГОДНО", "НЕВЫГОДНО", "ПОРІВНУ", "предм.", "без цены", "инвентарь", "мин", "ч"},
 		uk = {"ВІДДАЄШ", "ОТРИМУЄШ", "ВИГІДНО", "НЕВИГІДНО", "ПОРІВНУ", "предм.", "без ціни", "інвентар", "хв", "год"}})[language]
 		or {"YOU GIVE", "YOU GET", "WIN", "LOSS", "FAIR", "items", "no value", "inventory", "min", "h"}
 	local kind, difference = TradeValues.verdict(give, get)
@@ -7116,7 +7170,7 @@ function TradeValues.scanTrade(state)
 	local get, knownGet, countGet = TradeValues.offer(state, theirs, "trade")
 	local kind, difference = TradeValues.verdict(give, get)
 	local language = state.context.configuration.ui and state.context.configuration.ui.lang or "en"
-	local labels = ({ru = {win = "ВЫГОДНО", loss = "НЕВЫГОДНО", even = "РџРћР РћР’РќРЈ"},
+	local labels = ({ru = {win = "ВЫГОДНО", loss = "НЕВЫГОДНО", even = "ПОРОВНУ"},
 		uk = {win = "ВИГІДНО", loss = "НЕВИГІДНО", even = "ПОРІВНУ"}})[language] or {win = "WIN", loss = "LOSS", even = "FAIR"}
 	local verdict = labels[kind] .. (difference and "  " .. difference or "")
 	TradeValues.summary(state, yours, give, knownGive, countGive)
@@ -9147,6 +9201,8 @@ local NOVA_BASES = {
 		Elevated = "202a25", Line = "1c241f", Text = "e9f0ec", Muted = "8a9a92", Faint = "56645d"}},
 	{"Halloween", {Background = "0d0b0a", Sidebar = "100e0c", Surface = "161311", Surface2 = "1e1a17",
 		Elevated = "27221e", Line = "241f1b", Text = "f5eee6", Muted = "a39a90", Faint = "675e55"}},
+	{"New Year", {Background = "09110f", Sidebar = "0c1713", Surface = "122019", Surface2 = "1a2b22",
+		Elevated = "24382c", Line = "294033", Text = "f4f0e5", Muted = "b8b29e", Faint = "777f70"}},
 }
 
 function NovaTheme.create(environment, utility, refresh)
@@ -9161,6 +9217,7 @@ function NovaTheme.create(environment, utility, refresh)
 		registry = utility.newReg(), listeners = {}, Bases = bases, base = "Midnight",
 		Presets = {
 			Crimson = fromHex("d64458"), Ember = fromHex("ff7a3d"), Gold = fromHex("f5b94a"),
+			Holiday = fromHex("c9a85b"), Evergreen = fromHex("2e8b57"),
 			Mint = fromHex("3ddc97"), Ocean = fromHex("3d9bff"), Violet = fromHex("8b6cff"),
 			Rose = fromHex("ff5fa2"), Ice = fromHex("7fe0ff"),
 		},
@@ -9580,8 +9637,8 @@ function NovaStore.create(environment, json)
 					end
 
 					if environment.isfolder and environment.makefolder then
-						if not environment.isfolder("PulseHub") then
-							environment.makefolder("PulseHub")
+						if not environment.isfolder("WestHub") then
+							environment.makefolder("WestHub")
 						end
 
 						if not environment.isfolder("WestHub/nova") then
@@ -9634,8 +9691,8 @@ function NovaSound.create(environment)
 			end
 
 			if environment.isfolder and environment.makefolder then
-				if not environment.isfolder("PulseHub") then
-					environment.makefolder("PulseHub")
+				if not environment.isfolder("WestHub") then
+					environment.makefolder("WestHub")
 				end
 
 				if not environment.isfolder(sound.folder) then
@@ -10087,7 +10144,7 @@ function NovaTexture.create(environment, utility, refresh)
 			end
 
 			if environment.isfolder and environment.makefolder then
-				for _, folder in {"PulseHub", "WestHub/nova", texture.folder} do
+				for _, folder in {"WestHub", "WestHub/nova", texture.folder} do
 					if not environment.isfolder(folder) then
 						environment.makefolder(folder)
 					end
@@ -16848,7 +16905,7 @@ function Translation.create()
 			["8D Audio"] = "8D звук",
 			["A SoundCloud track link, or a DIRECT link to an mp3/ogg file. A download page will not work."] = "Ссылка на трек SoundCloud или ПРЯМАЯ ссылка на mp3/ogg. Страница скачивания не подойдёт.",
 			["A feature doesn't work"] = "Функция не работает",
-			["AA Mode"] = "Р РµР¶РёРј",
+			["AA Mode"] = "Режим",
 			["About"] = "О хабе",
 			["Abyss"] = "Бездна",
 			["Accent preset"] = "Акцент",
@@ -16906,11 +16963,11 @@ function Translation.create()
 			["Apply"] = "Применить",
 			["Applying"] = "Применяю",
 			["Arctic"] = "Арктика",
-			["Arms"] = "Р СѓРєРё",
+			["Arms"] = "Руки",
 			["Ash Gray"] = "Пепельный",
 			["Atmosphere"] = "Атмосфера",
 			["Audio Effects"] = "Эффекты звука",
-			["Aura Radius"] = "Р Р°РґРёСѓСЃ Р°СѓСЂС‹",
+			["Aura Radius"] = "Радиус ауры",
 			["Auras"] = "Ауры",
 			["Auto Bomb Jump Button"] = "Кнопка бомба-прыжка",
 			["Auto Bomb Jump"] = "Бомба-прыжок",
@@ -16943,7 +17000,7 @@ function Translation.create()
 			["Auto-Respawn on full bag"] = "Авто-респавн при полном мешке",
 			["Auto-Respawn"] = "Авто-респавн",
 			["Auto-load on respawn"] = "Авто-загрузка при респавне",
-			["Avoid Murderer"] = "РР·Р±РµРіР°С‚СЊ СѓР±РёР№С†Сѓ",
+			["Avoid Murderer"] = "Избегать убийцы",
 			["BETA"] = "БЕТА",
 			["BG Image Transparency"] = "Прозрачность фона",
 			["Back"] = "Назад",
@@ -16977,11 +17034,11 @@ function Translation.create()
 			["Bloom"] = "Свечение",
 			["Blue"] = "Синий",
 			["Blur Strength"] = "Сила размытия",
-			["Blur background"] = "Р Р°Р·РјС‹С‚РёРµ С„РѕРЅР°",
-			["Blur behind menu"] = "Р Р°Р·РјС‹С‚РёРµ Р·Р° РјРµРЅСЋ",
+			["Blur background"] = "Размытие фона",
+			["Blur behind menu"] = "Размытие за меню",
 			["Blur strength"] = "Сила размытия",
-			["Blur"] = "Р Р°Р·РјС‹С‚РёРµ",
-			["Blurs the game behind the menu"] = "Р Р°Р·РјС‹РІР°РµС‚ РёРіСЂСѓ Р·Р° РјРµРЅСЋ",
+			["Blur"] = "Размытие",
+			["Blurs the game behind the menu"] = "Размывает игру за меню",
 			["Bomb Jump"] = "Бомба-прыжок",
 			["Boombox"] = "Бумбокс",
 			["Bottom"] = "Снизу",
@@ -17115,7 +17172,7 @@ function Translation.create()
 			["Delete"] = "Удалить",
 			["Demon"] = "Демон",
 			["Density"] = "Плотность",
-			["Depth Blur"] = "Р Р°Р·РјС‹С‚РёРµ РїРѕ РіР»СѓР±РёРЅРµ",
+			["Depth Blur"] = "Размытие по глубине",
 			["Depth Of Field"] = "Глубина резкости",
 			["Depth of field"] = "Глубина резкости",
 			["Description"] = "Описание",
@@ -17129,7 +17186,7 @@ function Translation.create()
 			["Desert"] = "Пустыня",
 			["Desync"] = "Десинк",
 			["Diamond"] = "Diamond",
-			["Diffuse light"] = "Р Р°СЃСЃРµСЏРЅРЅС‹Р№ СЃРІРµС‚",
+			["Diffuse light"] = "Рассеянный свет",
 			["Direction"] = "Направление",
 			["Disable Background Images"] = "Убрать фоновые картинки",
 			["Distortion"] = "Перегруз",
@@ -17141,7 +17198,7 @@ function Translation.create()
 			["Download"] = "Скачать",
 			["Downloaded"] = "Скачан",
 			["Downloading for everyone..."] = "Скачивается у всех...",
-			["Downloading in the background. Nothing is shown to them."] = "РљР°С‡Р°РµС‚СЃСЏ РІ С„РѕРЅРµ. РРіСЂРѕРєР°Рј РЅРёС‡РµРіРѕ РЅРµ РїРѕРєР°Р·С‹РІР°РµС‚СЃСЏ.",
+			["Downloading in the background. Nothing is shown to them."] = "Качается в фоне. Игрокам ничего не показывается.",
 			["Dracula Wings Aura"] = "Крылья Дракулы (аура)",
 			["Drag out to float · click to fold"] = "Вытащи, чтобы открепить · клик — свернуть",
 			["Drag to resize"] = "Потяни, чтобы изменить размер",
@@ -17152,14 +17209,14 @@ function Translation.create()
 			["Duration"] = "Длительность",
 			["Dusk"] = "Сумерки",
 			["ESP & visuals"] = "ESP и визуалы",
-			["ESP rebuilt from zero: boxes, skeleton, chams, names, fonts and presets with previews, plus ghosts of desync cheaters. Shader packs with HD materials, Texture Pack, custom skies and sky effects, weather, bullet and knife tracers, custom cursors and kill effects with sounds. Screen stretch now keeps every label in place."] = "ESP СЃ РЅСѓР»СЏ: СЂР°РјРєРё, СЃРєРµР»РµС‚, С‡Р°РјСЃС‹, РЅРёРєРё, С€СЂРёС„С‚С‹ Рё РїСЂРµСЃРµС‚С‹ СЃ РїСЂРµРІСЊСЋ, РїР»СЋСЃ РїСЂРёР·СЂР°РєРё РґРµСЃРёРЅРє-С‡РёС‚РµСЂРѕРІ. РЁРµР№РґРµСЂ-РїР°РєРё СЃ HD-РјР°С‚РµСЂРёР°Р»Р°РјРё, Texture Pack, СЃРІРѕРё РЅРµР±РµСЃР° Рё СЌС„С„РµРєС‚С‹ РЅРµР±Р°, РїРѕРіРѕРґР°, С‚СЂРµР№СЃРµСЂС‹ РїСѓР»СЊ Рё РЅРѕР¶РµР№, СЃРІРѕРё РєСѓСЂСЃРѕСЂС‹ Рё kill-СЌС„С„РµРєС‚С‹ СЃРѕ Р·РІСѓРєР°РјРё. Р Р°СЃС‚СЏР¶РєР° СЌРєСЂР°РЅР° Р±РѕР»СЊС€Рµ РЅРµ СЃР±РёРІР°РµС‚ РјРµС‚РєРё.",
+			["ESP rebuilt from zero: boxes, skeleton, chams, names, fonts and presets with previews, plus ghosts of desync cheaters. Shader packs with HD materials, Texture Pack, custom skies and sky effects, weather, bullet and knife tracers, custom cursors and kill effects with sounds. Screen stretch now keeps every label in place."] = "ESP с нуля: рамки, скелет, чамсы, ники, шрифты и пресеты с превью, плюс призраки десинк-читеров. Шейдер-паки с HD-материалами, Texture Pack, свои небеса и эффекты неба, погода, трейсеры пуль и ножей, свои курсоры и kill-эффекты со звуками. Растяжка экрана больше не сбивает метки.",
 			["ESP"] = "Метки",
 			["ESP, world lighting and effects"] = "ESP, освещение и эффекты",
 			["EXP Farm"] = "Фарм опыта",
 			["Echo"] = "Эхо",
 			["Economy"] = "Экономика",
 			["Edge shade"] = "Затемнение краёв",
-			["Edit Stop #"] = "РР·РјРµРЅРёС‚СЊ С‚РѕС‡РєСѓ #",
+			["Edit Stop #"] = "Изменить точку #",
 			["Effect"] = "Эффект",
 			["Effects"] = "Эффекты",
 			["Electronic"] = "Электроника",
@@ -17194,15 +17251,15 @@ function Translation.create()
 			["Evening"] = "Вечер",
 			["Events"] = "События",
 			["Everything important lives in our Discord: updates, keys and support. Jump in: discord.gg/pulsezone"] = "Всё самое важное в нашем Discord: обновления, ключи и поддержка. Залетай: discord.gg/pulsezone",
-			["Exclude (do not harvest)"] = "РСЃРєР»СЋС‡РёС‚СЊ (РЅРµ СЃРѕР±РёСЂР°С‚СЊ)",
+			["Exclude (do not harvest)"] = "Исключить (не собирать)",
 			["Executor has no HTTP function."] = "У экзекутора нет HTTP-функции.",
-			["Expand sidebar"] = "Р Р°Р·РІРµСЂРЅСѓС‚СЊ РїР°РЅРµР»СЊ",
+			["Expand sidebar"] = "Развернуть панель",
 			["Exposure level"] = "Уровень экспозиции",
 			["Exposure"] = "Экспозиция",
 			["Extras"] = "Дополнительно",
-			["FAQ"] = "РРЅС„Рѕ",
+			["FAQ"] = "Инфо",
 			["FOV Color"] = "Цвет FOV",
-			["FOV Size"] = "Р Р°Р·РјРµСЂ FOV",
+			["FOV Size"] = "Размер FOV",
 			["FOV Transparency"] = "Прозрачность FOV",
 			["FPS Unlocker (9999)"] = "Снять лимит FPS (9999)",
 			["Fade When Synced"] = "Гасить при совпадении",
@@ -17218,8 +17275,8 @@ function Translation.create()
 			["Fast Speed"] = "Скорость быстрого",
 			["Fast"] = "Быстрый",
 			["Favorite"] = "В избранное",
-			["Favorites"] = "РР·Р±СЂР°РЅРЅРѕРµ",
-			["Favs"] = "РР·Р±СЂ.",
+			["Favorites"] = "Избранное",
+			["Favs"] = "Избр.",
 			["Fetching config..."] = "Получаю конфиг...",
 			["Fill Strength"] = "Сила заливки",
 			["Filled"] = "Заливка",
@@ -17279,11 +17336,11 @@ function Translation.create()
 			["Get"] = "Скачать",
 			["Ghost (animated)"] = "Призрак (анимация)",
 			["Ghost"] = "Призрак",
-			["Glitch Acceleration"] = "Р Р°Р·РіРѕРЅ РІ РІРѕР·РґСѓС…Рµ",
+			["Glitch Acceleration"] = "Разгон в воздухе",
 			["Glitch Speed"] = "Скорость глитча",
 			["Glow (animated)"] = "Свечение (анимация)",
 			["Glow intensity"] = "Сила свечения",
-			["Glow radius"] = "Р Р°РґРёСѓСЃ СЃРІРµС‡РµРЅРёСЏ",
+			["Glow radius"] = "Радиус свечения",
 			["Glow threshold"] = "Порог свечения",
 			["Glow"] = "Свечение",
 			["Go"] = "Найти",
@@ -17333,7 +17390,7 @@ function Translation.create()
 			["Hip Hop"] = "Хип-хоп",
 			["Hold (don't stop when moving)"] = "Удержание (не стопить при движении)",
 			["Hold"] = "Удержание",
-			["Hop Mode"] = "Р РµР¶РёРј РѕС‚СЃРєРѕРєР°",
+			["Hop Mode"] = "Режим отскока",
 			["Hopping: %d/%d players"] = "Прыгаю: %d/%d игроков",
 			["Horizon offset"] = "Сдвиг горизонта",
 			["Horizon"] = "Горизонт",
@@ -17348,9 +17405,9 @@ function Translation.create()
 			["Image Transparency"] = "Прозрачность картинки",
 			["Image is too large"] = "Фото слишком большое",
 			["Impact Effect"] = "Эффект попадания",
-			["Import Config"] = "РРјРїРѕСЂС‚ РєРѕРЅС„РёРіР°",
-			["Import config"] = "РРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ",
-			["Import"] = "РРјРїРѕСЂС‚",
+			["Import Config"] = "Импорт конфига",
+			["Import config"] = "Импортировать",
+			["Import"] = "Импорт",
 			["In development"] = "В разработке",
 			["In saved"] = "В избранном",
 			["Indoor"] = "Внутри",
@@ -17359,16 +17416,16 @@ function Translation.create()
 			["Innocent Win Farm"] = "Фарм побед за мирного",
 			["Innocent"] = "Мирный",
 			["Instant"] = "Мгновенно",
-			["Intensity"] = "РРЅС‚РµРЅСЃРёРІРЅРѕСЃС‚СЊ",
+			["Intensity"] = "Интенсивность",
 			["Interface sounds"] = "Звуки интерфейса",
-			["Interface"] = "РРЅС‚РµСЂС„РµР№СЃ",
+			["Interface"] = "Интерфейс",
 			["Inventory Values"] = "Цены в инвентаре",
 			["Invis"] = "Невидимка",
 			["Invis: OFF"] = "Невидимка: ВЫКЛ",
 			["Invisible Button"] = "Кнопка невидимки",
 			["Invisible"] = "Невидимость",
 			["Jacks"] = "Прыжки звездой",
-			["Jerk Off Tool (R15)"] = "Р”СЂРѕС‡РєР° Р 15",
+			["Jerk Off Tool (R15)"] = "Дрочка Р15",
 			["Jitter (anti-lead)"] = "Дрожание (против упреждения)",
 			["Jitter"] = "Дрожь",
 			["Join Discord"] = "Зайти в Discord",
@@ -17443,7 +17500,7 @@ function Translation.create()
 			["Low Quality"] = "Низкое качество",
 			["Magic Circle Aura"] = "Магический круг (аура)",
 			["Main"] = "Главная",
-			["Manual Delay"] = "Р СѓС‡РЅР°СЏ Р·Р°РґРµСЂР¶РєР°",
+			["Manual Delay"] = "Ручная задержка",
 			["Materials"] = "Материалы",
 			["Matrix"] = "Матрица",
 			["Max billboards"] = "Макс. меток",
@@ -17466,8 +17523,8 @@ function Translation.create()
 			["Mine"] = "Мои",
 			["Minimal"] = "Минимал",
 			["Mobile"] = "Телефон",
-			["Mode"] = "Р РµР¶РёРј",
-			["Moon size"] = "Р Р°Р·РјРµСЂ Р»СѓРЅС‹",
+			["Mode"] = "Режим",
+			["Moon size"] = "Размер луны",
 			["Moonlight"] = "Лунный свет",
 			["Morning"] = "Утро",
 			["Movement key"] = "Клавиша движения",
@@ -17530,7 +17587,7 @@ function Translation.create()
 			["No atmosphere"] = "Без атмосферы",
 			["No configs yet"] = "Конфигов пока нет",
 			["No connection"] = "Нет связи",
-			["No favorites yet save bundles/emotes from the other sub-tabs."] = "РР·Р±СЂР°РЅРЅРѕРіРѕ РїРѕРєР° РЅРµС‚ вЂ” СЃРѕС…СЂР°РЅСЏР№ Р±Р°РЅРґР»С‹ Рё СЌРјРѕС†РёРё РЅР° СЃРѕСЃРµРґРЅРёС… РІРєР»Р°РґРєР°С….",
+			["No favorites yet save bundles/emotes from the other sub-tabs."] = "Избранного пока нет — сохраняй бандлы и эмоции на соседних вкладках.",
 			["No favorites yet"] = "В избранном пусто",
 			["No keybinds set"] = "Кейбинды не заданы",
 			["No map loaded"] = "Карта ещё не загружена",
@@ -17603,7 +17660,7 @@ function Translation.create()
 			["Picking Gun"] = "Подбор пистолета",
 			["Pickup Distance"] = "Дистанция подбора",
 			["Pin"] = "Закрепить",
-			["Pink"] = "Р РѕР·РѕРІС‹Р№",
+			["Pink"] = "Розовый",
 			["Pinned"] = "Закреплён",
 			["Pitch"] = "Тон",
 			["Plasma"] = "Плазма",
@@ -17612,14 +17669,14 @@ function Translation.create()
 			["Play all"] = "Слушать все",
 			["Play your songs in the round"] = "Твоя музыка в раунде",
 			["Player Menu"] = "Меню игрока",
-			["Player not found"] = "РРіСЂРѕРє РЅРµ РЅР°Р№РґРµРЅ",
-			["Player"] = "РРіСЂРѕРє",
+			["Player not found"] = "Игрок не найден",
+			["Player"] = "Игрок",
 			["Players ESP"] = "Метки игроков",
-			["Players"] = "РРіСЂРѕРєРё",
+			["Players"] = "Игроки",
 			["Players: %d/%d Ping: %d ms"] = "Players: %d/%d Ping: %d ms",
-			["Playing locally: "] = "РРіСЂР°РµС‚ Р»РѕРєР°Р»СЊРЅРѕ: ",
-			["Playing"] = "РРіСЂР°РµС‚",
-			["Playing. Preloaded clients start instantly."] = "РРіСЂР°РµС‚. РЈ РєРѕРіРѕ РїСЂРµРґР·Р°РіСЂСѓР¶РµРЅРѕ вЂ” РЅР°С‡РЅС‘С‚СЃСЏ СЃСЂР°Р·Сѓ.",
+			["Playing locally: "] = "Играет локально: ",
+			["Playing"] = "Играет",
+			["Playing. Preloaded clients start instantly."] = "Играет. У кого предзагружено — начнётся сразу.",
 			["Plays the track for everyone, then drops props from the sky."] = "Включает трек всем, затем с неба начинают падать пропы.",
 			["Point Blank (1 stud)"] = "В упор (1 стад)",
 			["Pop"] = "Поп",
@@ -17660,40 +17717,40 @@ function Translation.create()
 			["Quality"] = "Качество",
 			["Quick Teleport"] = "Быстрый телепорт",
 			["R&B"] = "R&B",
-			["RU Rap"] = "Р СѓСЃСЃРєРёР№ СЂСЌРї",
-			["Radio not equipped buy & wear the Radio gamepass"] = "Р Р°РґРёРѕ РЅРµ РЅР°РґРµС‚Рѕ вЂ” РєСѓРїРё Рё РЅР°РґРµРЅСЊ РіРµР№РјРїР°СЃСЃ Radio",
-			["Radio not equipped"] = "Р Р°РґРёРѕ РЅРµ РЅР°РґРµС‚Рѕ",
+			["RU Rap"] = "Русский рэп",
+			["Radio not equipped buy & wear the Radio gamepass"] = "Радио не надето — купи и надень геймпасс Radio",
+			["Radio not equipped"] = "Радио не надето",
 			["Rain Count"] = "Сколько штук",
 			["Rain Delay"] = "Задержка перед дождём",
 			["Rain Lifetime"] = "Сколько висят",
 			["Rain Party"] = "Дождь",
 			["Rain Preload Wait"] = "Ожидание загрузки",
-			["Rain Size"] = "Р Р°Р·РјРµСЂ",
+			["Rain Size"] = "Размер",
 			["Rain effect is not loaded."] = "Эффект дождя не загружен.",
 			["Rain started for you. Others need the admin secret."] = "У тебя запущено. Для остальных нужен секрет админа.",
 			["Rain"] = "Капли",
-			["Rainbow Tracers"] = "Р Р°РґСѓР¶РЅС‹Рµ С‚СЂРµР№СЃРµСЂС‹",
-			["Rainbow"] = "Р Р°РґСѓРіР°",
+			["Rainbow Tracers"] = "Радужные трейсеры",
+			["Rainbow"] = "Радуга",
 			["Rainy Night"] = "Дождливая ночь",
 			["Random song each round"] = "Случайный трек каждый раунд",
 			["Random"] = "Случайно",
-			["Rarity"] = "Р РµРґРєРѕСЃС‚СЊ",
+			["Rarity"] = "Редкость",
 			["Rate this config"] = "Оцени конфиг",
 			["Rate"] = "Скорость",
 			["Rating saved"] = "Оценка сохранена",
 			["Ray intensity"] = "Сила лучей",
-			["Ray spread"] = "Р Р°Р·Р±СЂРѕСЃ Р»СѓС‡РµР№",
+			["Ray spread"] = "Разброс лучей",
 			["Re-run the loader and make sure your executor is up to date. Still nothing? Open a ticket in our Discord with a screenshot of the F9 console."] = "Перезапусти лоадер и проверь, что экзекутор обновлён. Не помогло? Открой тикет в нашем Discord и приложи скрин консоли F9.",
-			["React"] = "Р РµР°РєС†РёСЏ",
-			["Reaction failed"] = "Р РµР°РєС†РёСЏ РЅРµ РїРѕСЃС‚Р°РІР»РµРЅР°",
+			["React"] = "Реакция",
+			["Reaction failed"] = "Реакция не поставлена",
 			["Ready"] = "Готов",
 			["Real weapon"] = "Настоящее оружие",
 			["Real weapons back"] = "Настоящее оружие возвращено",
-			["Realistic Brightness"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: СЏСЂРєРѕСЃС‚СЊ",
-			["Realistic Exposure"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: СЌРєСЃРїРѕР·РёС†РёСЏ",
-			["Realistic Haze"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: РїР»РѕС‚РЅРѕСЃС‚СЊ РґС‹РјРєРё",
-			["Realistic Time"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№: РІСЂРµРјСЏ СЃСѓС‚РѕРє",
-			["Realistic"] = "Р РµР°Р»РёСЃС‚РёС‡РЅС‹Р№",
+			["Realistic Brightness"] = "Реалистичный: яркость",
+			["Realistic Exposure"] = "Реалистичный: экспозиция",
+			["Realistic Haze"] = "Реалистичный: плотность дымки",
+			["Realistic Time"] = "Реалистичный: время суток",
+			["Realistic"] = "Реалистичный",
 			["Recent"] = "Недавние",
 			["Red"] = "Красный",
 			["Reflections"] = "Отражения",
@@ -17726,23 +17783,23 @@ function Translation.create()
 			["Restore original color"] = "Вернуть исходный цвет",
 			["Restore"] = "Вернуть",
 			["Results"] = "Найдено",
-			["Retro"] = "Р РµС‚СЂРѕ",
-			["Retrowave"] = "Р РµС‚СЂРѕРІРµР№РІ",
+			["Retro"] = "Ретро",
+			["Retrowave"] = "Ретровейв",
 			["Return to window"] = "Вернуть в окно",
-			["Reverb"] = "Р РµРІРµСЂР±",
+			["Reverb"] = "Реверб",
 			["Ribbon Aura"] = "Аура: Ленты",
 			["Ring"] = "Кольцо",
 			["Rings"] = "Кольца",
 			["Roblox did not respond to the teleport"] = "Roblox не ответил на телепорт (экзекутор глушит вызов)",
 			["Roblox replied"] = "Ответ Roblox",
-			["Robot"] = "Р РѕР±РѕС‚",
-			["Rock"] = "Р РѕРє",
+			["Robot"] = "Робот",
+			["Rock"] = "Рок",
 			["Role ESP Style"] = "Стиль ESP ролей",
 			["Role ESP"] = "ESP ролей",
 			["Role Farm"] = "Фарм ролей",
 			["Role Reveal Sound"] = "Звук выдачи роли",
 			["Role Roll Sound"] = "Звук рулетки ролей",
-			["Role"] = "Р РѕР»СЊ",
+			["Role"] = "Роль",
 			["Royal Blue"] = "Королевский",
 			["Run"] = "Бег",
 			["Sakura Aura"] = "Аура: Сакура",
@@ -17752,9 +17809,9 @@ function Translation.create()
 			["Save Theme"] = "Сохранить тему",
 			["Save current"] = "Сохранить текущие",
 			["Saved bundles & emotes. Apply to use, to remove."] = "Сохранённые бандлы и эмоции. Apply — применить, крестик — удалить.",
-			["Saved"] = "РР·Р±СЂР°РЅРЅРѕРµ",
-			["Screen Blur"] = "Р Р°Р·РјС‹С‚РёРµ СЌРєСЂР°РЅР°",
-			["Screen Stretch"] = "Р Р°СЃС‚СЏР¶РµРЅРёРµ СЌРєСЂР°РЅР°",
+			["Saved"] = "Избранное",
+			["Screen Blur"] = "Размытие экрана",
+			["Screen Stretch"] = "Растяжение экрана",
 			["Screen"] = "Экран",
 			["Script won't load"] = "Скрипт не запускается",
 			["Search SoundCloud or paste a link"] = "Поиск SoundCloud или ссылка",
@@ -17766,7 +17823,7 @@ function Translation.create()
 			["Search"] = "Поиск",
 			["Search..."] = "Поиск...",
 			["Searching"] = "Поиск",
-			["Searching..."] = "РС‰Сѓ СЃРµСЂРІРµСЂ...",
+			["Searching..."] = "Ищу сервер...",
 			["Secret removed from this machine."] = "Секрет удалён с этого устройства.",
 			["Seeds"] = "Семена",
 			["Select All"] = "Выбрать всё",
@@ -17779,7 +17836,7 @@ function Translation.create()
 			["Send Broadcast"] = "Отправить объявление",
 			["Sent to every Pulse user online. The backend decides who may send."] = "Уйдёт всем Pulse-юзерам онлайн. Кому можно отправлять — решает сервер.",
 			["Server Hop"] = "Смена сервера",
-			["Server Info"] = "РРЅС„Рѕ СЃРµСЂРІРµСЂР°",
+			["Server Info"] = "Инфо сервера",
 			["Server busy, try again"] = "Сервер занят, попробуй ещё раз",
 			["Server is full"] = "Сервер заполнен",
 			["Server unavailable"] = "Сервер недоступен",
@@ -17835,7 +17892,7 @@ function Translation.create()
 			["Silent Fog"] = "Тихий туман",
 			["Silent aim, aimbot and gun tools"] = "Сайлент аим, аимбот и пистолет",
 			["Simple Players"] = "Простые игроки",
-			["Size"] = "Р Р°Р·РјРµСЂ",
+			["Size"] = "Размер",
 			["Skeleton Brightness"] = "Яркость скелета",
 			["Skeleton Color"] = "Цвет скелета",
 			["Skeleton ESP"] = "Скелет",
@@ -17878,7 +17935,7 @@ function Translation.create()
 			["Speed"] = "Скорость",
 			["Spin + Float"] = "Вращение + парение",
 			["Spin Key"] = "Spin",
-			["Spin Mode"] = "Р РµР¶РёРј РєСЂСѓС‚РёР»РєРё",
+			["Spin Mode"] = "Режим крутилки",
 			["Spin Speed"] = "Скорость крутилки",
 			["Spin"] = "Вращение",
 			["Spoof Move Direction"] = "Подмена направления",
@@ -17914,9 +17971,9 @@ function Translation.create()
 			["Sun angle"] = "Угол солнца",
 			["Sun glare"] = "Блик солнца",
 			["Sun rays"] = "Солнечные лучи",
-			["Sun size"] = "Р Р°Р·РјРµСЂ СЃРѕР»РЅС†Р°",
+			["Sun size"] = "Размер солнца",
 			["Sunlit"] = "На свету",
-			["Sunrise"] = "Р Р°СЃСЃРІРµС‚",
+			["Sunrise"] = "Рассвет",
 			["Sunset"] = "Закат",
 			["Sure?"] = "Точно?",
 			["Surviving"] = "Выживание",
@@ -17929,7 +17986,7 @@ function Translation.create()
 			["Tail Color"] = "Цвет хвоста",
 			["Talk with other Pulse users"] = "Общение с пользователями Pulse",
 			["Talk"] = "Поговорить",
-			["Tantrum"] = "РСЃС‚РµСЂРёРєР°",
+			["Tantrum"] = "Истерика",
 			["Tap a link to copy it"] = "Нажми на ссылку, чтобы скопировать",
 			["Tap a player to fling them"] = "Нажми на игрока чтобы его флингануть",
 			["Targets"] = "Цели",
@@ -17940,9 +17997,9 @@ function Translation.create()
 			["Teleport to garden (collect range)"] = "Телепорт в сад (радиус сбора)",
 			["Teleport"] = "Телепорт",
 			["Teleporting"] = "Телепорт",
-			["Tell me what's wrong and I'll point you the right way."] = "Р Р°СЃСЃРєР°Р·С‹РІР°Р№, С‡С‚Рѕ СЃР»СѓС‡РёР»РѕСЃСЊ, РїРѕРґСЃРєР°Р¶Сѓ, РєСѓРґР° РёРґС‚Рё.",
+			["Tell me what's wrong and I'll point you the right way."] = "Рассказывай, что случилось, подскажу, куда идти.",
 			["Test Rain (me only)"] = "Проверить дождь (только себе)",
-			["Text size"] = "Р Р°Р·РјРµСЂ С‚РµРєСЃС‚Р°",
+			["Text size"] = "Размер текста",
 			["Text"] = "Текст",
 			["That's the big stuff! Small fixes and every next update land in our Discord first. Problem?"] = "Это главное! Мелкие фиксы и каждое следующее обновление первыми появляются в нашем Discord. Проблемы?",
 			["The new Nova menu: themes, glass, sizes, keybind list and floating cards. Pulse Chat with replies and reactions, Pulse Users to jump into other Pulse players' servers, Config Hub to share configs, owner and admin tags, map vote boost, a music player, game sounds and victory music."] = "Новое меню Nova: темы, стекло, размеры, список биндов и плавающие карточки. Pulse Chat с ответами и реакциями, Pulse Users, чтобы заходить на серверы к другим Pulse юзерам, Config Hub для обмена конфигами, метки владельца и админа, буст голосования за карту, музыкальный плеер, звуки игры и победная музыка.",
@@ -17976,8 +18033,8 @@ function Translation.create()
 			["Total"] = "Всего",
 			["Touch Fling"] = "Тач Флинг",
 			["Toxic"] = "Токсичный",
-			["Toy"] = "РРіСЂСѓС€РєР°",
-			["Toys"] = "РРіСЂСѓС€РєРё",
+			["Toy"] = "Игрушка",
+			["Toys"] = "Игрушки",
 			["Tp Lobby"] = "В лобби",
 			["Tp Map"] = "На карту",
 			["Tp Murderer"] = "К убийце",
@@ -18005,7 +18062,7 @@ function Translation.create()
 			["Try again later"] = "Попробуй позже",
 			["Turn off the heavy stuff: Shaders, Texture Pack, Weather and ESP glow. Your FPS will thank you."] = "Выключи тяжёлое: шейдеры, Texture Pack, погоду и свечение ESP. FPS скажет спасибо.",
 			["Twirl"] = "Вихрь",
-			["UI Size"] = "Р Р°Р·РјРµСЂ РјРµРЅСЋ",
+			["UI Size"] = "Размер меню",
 			["UI Theme"] = "Тема меню",
 			["UI Transparency"] = "Прозрачность меню",
 			["UI scale"] = "Масштаб меню",
@@ -18106,7 +18163,7 @@ function Translation.create()
 			["Waiting for vote"] = "Ждём голосование",
 			["Voting"] = "Голосование",
 			["Pick a map"] = "Выбери карту",
-			["Respawning"] = "Р РµСЃРїР°РІРЅ",
+			["Respawning"] = "Респавн",
 			["Voting ended"] = "Голосование закончилось",
 			["Vote not counted"] = "Голос не засчитан",
 			["Done"] = "Готово",
@@ -18119,7 +18176,7 @@ function Translation.create()
 			["Reset Priority"] = "Сбросить приоритет",
 			["Map Priority"] = "Приоритет карт",
 			["Farm Priority"] = "Приоритет под фарм",
-			["Explore Maps"] = "РР·СѓС‡Р°С‚СЊ РєР°СЂС‚С‹",
+			["Explore Maps"] = "Изучать карты",
 			["Show Round Timer"] = "Показывать таймер раунда",
 			["Webhook"] = "Вебхук",
 			["Webhook URL"] = "Ссылка вебхука",
@@ -18140,12 +18197,12 @@ function Translation.create()
 			["Preview Gun Kill"] = "Показать эффект пистолета",
 			["Show All Effects"] = "Показать все эффекты",
 			["Stop Showing"] = "Остановить показ",
-			["Slash"] = "Р Р°Р·СЂРµР·",
+			["Slash"] = "Разрез",
 			["Blood"] = "Кровь",
 			["Soul"] = "Душа",
 			["Shatter"] = "Осколки",
 			["Void"] = "Бездна",
-			["Sever"] = "Р Р°СЃСЃРµС‡РµРЅРёРµ",
+			["Sever"] = "Рассечение",
 			["Reaper"] = "Жнец",
 			["Impale"] = "Шипы",
 			["Inferno"] = "Пекло",
@@ -18172,12 +18229,12 @@ function Translation.create()
 			["BloodRitual"] = "Кровавый ритуал",
 			["Blood Ritual"] = "Кровавый ритуал",
 			["Chains"] = "Цепи",
-			["DemonHand"] = "Р СѓРєР° РґРµРјРѕРЅР°",
-			["Demon Hand"] = "Р СѓРєР° РґРµРјРѕРЅР°",
-			["VoidRift"] = "Р Р°Р·Р»РѕРј",
-			["Void Rift"] = "Р Р°Р·Р»РѕРј",
+			["DemonHand"] = "Рука демона",
+			["Demon Hand"] = "Рука демона",
+			["VoidRift"] = "Разлом",
+			["Void Rift"] = "Разлом",
 			["Puppet"] = "Марионетка",
-			["Iaido"] = "РР°Р№РґРѕ",
+			["Iaido"] = "Иайдо",
 			["FrostBite"] = "Ледяной укус",
 			["Frost Bite"] = "Ледяной укус",
 			["Bladestorm"] = "Вихрь клинков",
@@ -18188,11 +18245,11 @@ function Translation.create()
 			["StarFall"] = "Звездопад",
 			["Star Fall"] = "Звездопад",
 			["Butterflies"] = "Бабочки",
-			["Railgun"] = "Р РµР»СЊСЃРѕС‚СЂРѕРЅ",
+			["Railgun"] = "Рельсотрон",
 			["Nuke"] = "Ядерный взрыв",
 			["Meteor"] = "Метеорит",
 			["Supernova"] = "Сверхновая",
-			["Missiles"] = "Р Р°РєРµС‚РЅС‹Р№ Р·Р°Р»Рї",
+			["Missiles"] = "Ракетный залп",
 			["HollowPurple"] = "Пустота",
 			["Hollow Purple"] = "Пустота",
 			["TimeStop"] = "Остановка времени",
@@ -18201,7 +18258,7 @@ function Translation.create()
 			["Volcano"] = "Вулкан",
 			["SpiritBomb"] = "Генки-дама",
 			["Spirit Bomb"] = "Генки-дама",
-			["Ricochet"] = "Р РёРєРѕС€РµС‚",
+			["Ricochet"] = "Рикошет",
 			["Tesseract"] = "Тессеракт",
 			["Cannonball"] = "Ядро",
 			["Bubble"] = "Пузырь",
@@ -18231,7 +18288,7 @@ function Translation.create()
 			["Screen Shake"] = "Тряска экрана",
 			["Headshot"] = "Хедшот",
 			["Electric"] = "Электро",
-			["Disintegrate"] = "Р Р°СЃРїР°Рґ",
+			["Disintegrate"] = "Распад",
 			["Explosion"] = "Взрыв",
 			["Freeze"] = "Заморозка",
 			["Glitch"] = "Глитч",
@@ -18387,7 +18444,7 @@ function AimCalibration.save(context, state)
 	pcall(function()
 		local environment = context.environment
 		if not environment.writefile then return end
-		if environment.isfolder and environment.makefolder and not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+		if environment.isfolder and environment.makefolder and not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 		local data = {vsLock = state.vsLock, L = state.L, Lsd = state.Lsd, D = state.D, cooldown = state.cooldown,
 			hits = state.calib or 0, skipT = state.skipTransparent, backpack = state.backpackOk, Lnr = state.Lnr,
 			Lnrsd = state.Lnrsd, nrHits = state.nrCalib or 0, pingCal = state.pingCal, lag = state.lagPrior,
@@ -21754,7 +21811,7 @@ function AimEngine.install(context)
 	globals.__pulseAimX, globals.__pulseAimXPrev = state, state
 	AimCalibration.load(context, state)
 	pcall(function()
-		if environment.isfolder and environment.makefolder and not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+		if environment.isfolder and environment.makefolder and not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 	end)
 	state.logFile = "WestHub/aimx_log.txt"
 	environment.task.spawn(function()
@@ -21999,7 +22056,7 @@ function SheriffRuntime.installHooks(context)
 		return hooked
 	end
 	local function notify(message)
-		pcall(function() environment.game:GetService("StarterGui"):SetCore("SendNotification", {Title = "West Hub", Text = message, Duration = 7}) end)
+		pcall(function() environment.game:GetService("StarterGui"):SetCore("SendNotification", {Title = "WestHub", Text = message, Duration = 7}) end)
 	end
 	aim.installHook = function()
 		if installNamecall() then return true end
@@ -23011,8 +23068,8 @@ function FarmRuntime.MapFarm.create(context)
 		if not farm.dirty or type(environment.writefile) ~= "function" then return end
 		farm.dirty = false
 		pcall(function()
-			if type(environment.isfolder) == "function" and not environment.isfolder("PulseHub") and type(environment.makefolder) == "function" then
-				environment.makefolder("PulseHub")
+			if type(environment.isfolder) == "function" and not environment.isfolder("WestHub") and type(environment.makefolder) == "function" then
+				environment.makefolder("WestHub")
 			end
 			environment.writefile(farm.file, context.http:JSONEncode(farm.data))
 		end)
@@ -23596,8 +23653,8 @@ function FarmRuntime.install(context)
 end
 
 FarmRuntime.Webhook = {}
-FarmRuntime.Webhook.icons = {coin = "offline://pulsehub.gg/assets/mm2wh/coin.png", candy = "offline://pulsehub.gg/assets/mm2wh/candy.png",
-	mm2 = "offline://pulsehub.gg/assets/mm2wh/mm2.png"}
+FarmRuntime.Webhook.icons = {coin = "offline://West Hub.gg/assets/mm2wh/coin.png", candy = "offline://West Hub.gg/assets/mm2wh/candy.png",
+	mm2 = "offline://West Hub.gg/assets/mm2wh/mm2.png"}
 FarmRuntime.Webhook.prestiges = {[0] = "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}
 FarmRuntime.Webhook.statuses = {waiting = "Waiting", farming = "Farming", spectating = "Spectating", full = "Full bag"}
 
@@ -23639,7 +23696,7 @@ end
 function FarmRuntime.Webhook.save(state)
 	local environment = state.context.environment
 	pcall(function()
-		if environment.isfolder and environment.makefolder and not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+		if environment.isfolder and environment.makefolder and not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 		environment.writefile("WestHub/mm2_webhook.json", state.context.http:JSONEncode(state.cfg))
 	end)
 end
@@ -23722,7 +23779,7 @@ function FarmRuntime.Webhook.embed(state, kind, reason)
 	end
 	return {author = {name = "Murder Mystery 2 | West Hub", icon_url = icons.mm2}, title = title, description = description, color = color,
 		thumbnail = {url = profile.candies ~= nil and icons.candy or icons.coin}, fields = fields,
-		footer = {text = "pulsehub.gg", icon_url = icons.coin}, timestamp = environment.DateTime.now():ToIsoDate()}
+		footer = {text = "West Hub.gg", icon_url = icons.coin}, timestamp = environment.DateTime.now():ToIsoDate()}
 end
 
 function FarmRuntime.Webhook.post(state, payload)
@@ -23742,7 +23799,7 @@ function FarmRuntime.Webhook.send(state, kind, reason)
 	if not FarmRuntime.Webhook.valid(state.cfg.url) then return false, "url" end
 
 	local embed = FarmRuntime.Webhook.embed(state, kind, reason)
-	local success, code = FarmRuntime.Webhook.post(state, {username = "West Hub", avatar_url = (state.icons or FarmRuntime.Webhook.icons).mm2, embeds = {embed}})
+	local success, code = FarmRuntime.Webhook.post(state, {username = "WestHub", avatar_url = (state.icons or FarmRuntime.Webhook.icons).mm2, embeds = {embed}})
 	if success then
 		state.sent += 1
 		if kind ~= "kick" then
@@ -26950,7 +27007,7 @@ function EspRadar.texture(state, name)
 		local bytes = buffer.tostring(OfflineFiles._decodeBuffer(encoded))
 		if #bytes < 60 then return nil end
 		if type(environment.makefolder) == "function" then
-			if type(environment.isfolder) ~= "function" or not environment.isfolder("PulseHub") then pcall(environment.makefolder, "PulseHub") end
+			if type(environment.isfolder) ~= "function" or not environment.isfolder("WestHub") then pcall(environment.makefolder, "WestHub") end
 		end
 		local path = "WestHub/esp-arrow-" .. name .. "-" .. tostring(#bytes) .. ".png"
 		if type(environment.isfile) ~= "function" or not environment.isfile(path) then environment.writefile(path, bytes) end
@@ -28458,7 +28515,7 @@ function KnifeAim.install(context, murder)
 			state.speed, state.speedN = state.speed * 0.9 + speed * 0.1, state.speedN + 1
 			if state.speedN % 5 ~= 0 then return end
 			pcall(function()
-				if not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+				if not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 				environment.writefile("WestHub/mm2_knife.json", context.http:JSONEncode({speed = state.speed}))
 			end)
 		end)
@@ -30130,7 +30187,7 @@ function PulseSkin.icon(environment, spec)
 	pcall(function()
 		if type(environment.writefile) ~= "function" or type(environment.getcustomasset) ~= "function" then return end
 		local path = "WestHub/pskin_" .. spec.icon .. "_v1.png"
-		if type(environment.isfolder) == "function" and not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+		if type(environment.isfolder) == "function" and not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 		if type(environment.isfile) ~= "function" or not environment.isfile(path) then
 			local data = rawget(environment.getgenv(), "__pulseData")
 			local encoded = data and data.take and data.take("pskin_" .. spec.icon)
@@ -31329,7 +31386,7 @@ end
 function WeaponSkins.save(state)
 	pcall(function()
 		local context, environment = state.context, state.context.environment
-		if not environment.isfolder("PulseHub") then environment.makefolder("PulseHub") end
+		if not environment.isfolder("WestHub") then environment.makefolder("WestHub") end
 		environment.writefile("WestHub/mm2_skins.json", context.http:JSONEncode({Knife = state.selected.Knife or false, Gun = state.selected.Gun or false}))
 	end)
 end
@@ -48995,7 +49052,7 @@ function PulseApplication.Trolly.televisionSurfaces(state, television, parts)
 		Size = environment.UDim2.fromOffset(14, 14), ZIndex = 5}, badge)
 	rounded(dot, 7)
 	create(state, "TextLabel", {BackgroundTransparency = 1, Position = environment.UDim2.fromOffset(36, 0),
-		Size = environment.UDim2.new(1, -40, 1, 0), Text = "Р­Р¤РР ", TextColor3 = environment.Color3.new(1, 1, 1),
+		Size = environment.UDim2.new(1, -40, 1, 0), Text = "ЭФИР", TextColor3 = environment.Color3.new(1, 1, 1),
 		TextSize = 25, Font = font, TextXAlignment = environment.Enum.TextXAlignment.Left, ZIndex = 5}, badge)
 	local channel = create(state, "TextLabel", {BackgroundTransparency = 1, AnchorPoint = environment.Vector2.new(1, 0),
 		Position = environment.UDim2.new(1, -24, 0, 18), Size = environment.UDim2.fromOffset(200, 40), Text = "PULSE TV",
@@ -52191,6 +52248,8 @@ function PulseApplication.create(environment, parent, versions)
 		defaults = defaults, section = main, player = players.LocalPlayer})
 	Movement.install({environment = environment, configuration = settings, defaults = defaults,
 		section = main, connect = connect, inputService = inputService, player = players.LocalPlayer})
+	local stopAntiFling = Movement.installAntiFling({environment = environment, configuration = settings,
+		player = players.LocalPlayer, runService = runService, connect = connect})
 	local stopAntiCoin = Movement.installAntiCoin({environment = environment, section = main, player = players.LocalPlayer,
 		workspace = workspace, storage = game:GetService("ReplicatedStorage"), window = window, translation = translation,
 		connect = connect, isAlive = function() return not window.Destroyed end})
