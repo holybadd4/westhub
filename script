@@ -1,13 +1,7 @@
 FovSettings = {}
 
 function FovSettings.initialize(configuration)
-	if type(configuration) ~= "table" then
-		return {}
-	end
-	if type(configuration.sheriff) ~= "table" then
-		configuration.sheriff = {}
-	end
-	local settings = configuration.sheriff.fov
+	local selocalttings = configuration.sheriff.fov
 	if type(settings) ~= "table" then
 		settings = {}
 		configuration.sheriff.fov = settings
@@ -72,7 +66,7 @@ function FovSettings.formatSize(environment, value)
 	local numeric = environment.tonumber(value)
 
 	if numeric and numeric >= 1500 then
-		return "∞"
+		return "в€ћ"
 	end
 
 	numeric = environment.tonumber(value) or 0
@@ -1511,29 +1505,6 @@ function Movement.install(context)
 		Callback = function(enabled) settings.infJump = not not enabled end,
 		OnBind = function(key) settings.infJumpKey = key and key.Name or "" end,
 	})
-	-- Anti-Fling: stop extreme physics impulses affecting the local character.
-	-- Normal movement is left untouched; the guard only reacts to abnormal speeds/spin.
-	local function guardFling()
-		if not settings.antiFling then return end
-		local character = context.player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not root or not humanoid or humanoid.Health <= 0 then return end
-		local ok, linear, angular = pcall(function()
-			return root.AssemblyLinearVelocity, root.AssemblyAngularVelocity
-		end)
-		if not ok then return end
-		if linear.Magnitude > 120 or angular.Magnitude > 100 then
-			pcall(function()
-				root.AssemblyLinearVelocity = environment.Vector3.new(0, 0, 0)
-				root.AssemblyAngularVelocity = environment.Vector3.new(0, 0, 0)
-			end)
-		end
-	end
-	if context.runService then
-		context.connect(context.runService.Heartbeat, guardFling)
-	end
-
 	section:Toggle({
 		Text = "Anti-Fling", Default = context.defaults.antiFling,
 		Callback = function(enabled) settings.antiFling = not not enabled end,
@@ -1564,19 +1535,16 @@ function Movement.installNoclip(context)
 				for _, part in ipairs(connected) do add(part) end
 			end
 		end
-		-- Display references are optional; some execution contexts deny access to them.
-		pcall(function()
-			for _, name in ipairs({"DisplayRefKnife", "DisplayRefGun"}) do
-				local reference = model:FindFirstChild(name)
-				local item = reference and reference:IsA("ObjectValue") and reference.Value
-				if item and item.Parent then
-					if item:IsA("BasePart") then add(item) end
-					for _, part in ipairs(item:GetDescendants()) do
-						if part:IsA("BasePart") then add(part) end
-					end
+		for _, name in ipairs({"DisplayRefKnife", "DisplayRefGun"}) do
+			local reference = model:FindFirstChild(name)
+			local item = reference and reference:IsA("ObjectValue") and reference.Value
+			if item and item.Parent then
+				if item:IsA("BasePart") then add(item) end
+				for _, part in ipairs(item:GetDescendants()) do
+					if part:IsA("BasePart") then add(part) end
 				end
 			end
-		end)
+		end
 		return result
 	end
 	local function restore()
@@ -1657,24 +1625,17 @@ function Movement.installCameraNoclip(context)
 		if not module then return nil end
 
 		if type(environment.getgc) == "function" then
-			local okGc, callbacks = pcall(environment.getgc, false)
-			if not okGc or type(callbacks) ~= "table" then
-				okGc, callbacks = pcall(environment.getgc)
-			end
-			local debugInfo = environment.debug and environment.debug.info
-			if okGc and type(callbacks) == "table" and type(debugInfo) == "function" then
-				local source = module:GetFullName()
-				for _, callback in ipairs(callbacks) do
-					if type(callback) ~= "function" or type(environment.islclosure) == "function" and not environment.islclosure(callback) then
-						continue
-					end
+			local source = module:GetFullName()
+			for _, callback in ipairs(environment.getgc(false)) do
+				if type(callback) ~= "function" or type(environment.islclosure) == "function" and not environment.islclosure(callback) then
+					continue
+				end
 
-					local ok, path, arguments = pcall(debugInfo, callback, "sa")
-					if ok and type(path) == "string" and (path == source or path:sub(-#module.Name - 1) == "." .. module.Name)
-						and arguments == 3 then
-						local nameOk, name = pcall(debugInfo, callback, "n")
-						if not nameOk or type(name) ~= "string" or name == "" or string.lower(name) == "popper" then return callback end
-					end
+				local ok, path, arguments = pcall(environment.debug.info, callback, "sa")
+				if ok and type(path) == "string" and (path == source or path:sub(-#module.Name - 1) == "." .. module.Name)
+					and arguments == 3 then
+					local name = environment.debug.info(callback, "n")
+					if not name or name == "" or string.lower(name) == "popper" then return callback end
 				end
 			end
 		end
@@ -7389,7 +7350,7 @@ function GunFeature.installAuto(context)
 				Default = tonumber(settings.agDist) or 1000, Decimals = 0,
 				Display = function(value)
 					value = tonumber(value) or 0
-					return value >= 1000 and "∞" or tostring(math.floor(value))
+					return value >= 1000 and "в€ћ" or tostring(math.floor(value))
 				end,
 				Callback = function(value) settings.agDist = value end})
 		end})
@@ -8197,7 +8158,7 @@ function ServerIdentity.MapVote.panel(state)
 		return object
 	end
 	local stop = button(context.translation.tr("Stop"), -88, 46, function() state.stop = true end)
-	button("−", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
+	button("в€’", -60, 20, function() ServerIdentity.MapVote.changeCount(state, -1) end)
 	button("+", -10, 20, function() ServerIdentity.MapVote.changeCount(state, 1) end)
 	local count = create("TextLabel", {BackgroundTransparency = 1, AnchorPoint = vector.new(1, 0), Position = dimension.new(1, -30, 0, 7),
 		Size = dimension.fromOffset(30, 22), Text = tostring(state.cfg.count), Font = environment.Enum.Font.GothamBold, TextSize = 11,
@@ -22222,7 +22183,7 @@ function FarmMotion.choose(context, state, motion, position, murderer, now)
 	local chosen, lowest
 	for _, container in FarmMotion.containers(context, state, motion, now) do
 		if not container.Parent then continue end
-		for _, coin in container:GetChildren() do
+		for _, coin in container:GetDescendants() do
 			if not FarmState.validCoin(context, state, coin) or (motion.skip[coin] or 0) >= now or motion.pending[coin] then continue end
 			local info = FarmMotion.coinInfo(context, state, motion, coin, now)
 			local score = (info.hide - position).Magnitude + math.max(0, coin.Position.Y - info.hide.Y) * 1.2
@@ -22411,7 +22372,7 @@ function FarmMotion.fast(context, state, motion, options)
 			local best, lowest
 			for _, container in FarmMotion.containers(context, state, motion, now) do
 				if not container.Parent then continue end
-				for _, candidate in container:GetChildren() do
+				for _, candidate in container:GetDescendants() do
 					if not FarmState.validCoin(context, state, candidate) or (motion.skip[candidate] or 0) >= now or motion.pending[candidate] then continue end
 					local score = (candidate.Position - root.Position).Magnitude + FarmMotion.murderPenalty(state, candidate.Position, murderer)
 					if not lowest or score < lowest then best, lowest = candidate, score end
@@ -22458,7 +22419,7 @@ function FarmMotion.setTouch(context, state, motion, target, now)
 	end
 	for _, container in FarmMotion.containers(context, state, motion, now) do
 		if not container.Parent then continue end
-		for _, coin in container:GetChildren() do
+		for _, coin in container:GetDescendants() do
 			if coin == target or teleport.ct[coin] or not coin:IsA("BasePart") or not coin.CanTouch or not coin:FindFirstChild("TouchInterest") then continue end
 			teleport.ct[coin] = true
 			pcall(function() coin.CanTouch = false end)
@@ -22479,7 +22440,7 @@ function FarmMotion.teleportPick(context, state, motion, now, murderer, previous
 	local coins, teleport = {}, motion.tp
 	for _, container in FarmMotion.containers(context, state, motion, now) do
 		if not container.Parent then continue end
-		for _, coin in container:GetChildren() do
+		for _, coin in container:GetDescendants() do
 			if not FarmState.validCoin(context, state, coin) or (motion.skip[coin] or 0) >= now then continue end
 			table.insert(coins, coin)
 			teleport.valid = teleport.valid or setmetatable({}, {__mode = "k"})
@@ -22763,7 +22724,7 @@ function FarmRuntime.MapFarm.create(context)
 	end
 	farm.map = function()
 		for _, map in context.workspace:GetChildren() do
-			if not map:IsA("Model") or not map:FindFirstChild("CoinContainer") then continue end
+			if not map:IsA("Model") or not map:FindFirstChild("CoinContainer", true) then continue end
 			if not farm.first[map] then farm.first[map] = environment.os.clock() end
 			return map
 		end
@@ -22825,10 +22786,10 @@ end
 
 function FarmRuntime.MapFarm.sample(farm)
 	local map = farm.map()
-	local container = map and map:FindFirstChild("CoinContainer")
+	local container = map and map:FindFirstChild("CoinContainer", true)
 	if not container then return end
 	local positions = {}
-	for _, coin in container:GetChildren() do
+	for _, coin in container:GetDescendants() do
 		if coin:IsA("BasePart") and coin:FindFirstChild("TouchInterest") and not coin:GetAttribute("Collected") then
 			table.insert(positions, coin.Position)
 		end
@@ -23093,7 +23054,7 @@ function FarmRuntime.tick(context, state, motion, runtime, delta)
 	if now - runtime.roundAt >= 0.5 then
 		runtime.roundAt = now
 		for _, container in FarmState.containers(context, state, now) do
-			if not container.Parent or #container:GetChildren() == 0 then continue end
+			if not container.Parent or #container:GetDescendants() == 0 then continue end
 			if state.coinsStarted == 0 then state.coinsStarted = tickTime end
 			if not state.round then state.round, state.firstJump = true, true end
 			break
@@ -31439,6 +31400,27 @@ function WeaponSkins.withRealOwned(state, callback, ...)
 	return table.unpack(result, 2, result.n)
 end
 
+function WeaponSkins.scrubTrade(state)
+	local inventory = state.tradeModule and state.tradeModule.TradeInventory
+	local groups = type(inventory) == "table" and type(inventory.Data) == "table" and inventory.Data.Weapons
+	if type(groups) ~= "table" then return end
+	local spawned = state.context.environment.getgenv().__pulseSpawned or {}
+	local owned = state.profile.Weapons and state.profile.Weapons.Owned or {}
+	for _, group in groups do
+		if type(group) ~= "table" then continue end
+		for key, item in group do
+			if not spawned[key] then continue end
+			local amount = type(owned[key]) == "number" and owned[key] - spawned[key] or nil
+			if not amount or amount <= 0 then
+				if type(item) == "table" and item.Frame then pcall(function() item.Frame:Destroy() end) end
+				group[key] = nil
+				continue
+			end
+			if type(item) == "table" then item.Amount = amount end
+		end
+	end
+end
+
 local InventoryChanger = {}
 
 function InventoryChanger.connect(changer, signal, callback)
@@ -31887,6 +31869,11 @@ function WeaponSkins.installInventory(state)
 	local inventoryOk, inventory = pcall(environment.require, inventoryModule)
 	local itemOk, item = pcall(environment.require, itemModule)
 	if not state.alive or not inventoryOk or not itemOk or type(inventory) ~= "table" or type(item) ~= "table" then return end
+	local tradeModule = modules:FindFirstChild("TradeModule")
+	if tradeModule then
+		local ok, trade = pcall(environment.require, tradeModule)
+		if ok and type(trade) == "table" then state.tradeModule = trade end
+	end
 	local globals = environment.getgenv()
 	local originals = globals.__pulseInvOrig
 	if type(originals) ~= "table" or originals.mod ~= inventory then
@@ -31922,6 +31909,7 @@ function WeaponSkins.installInventory(state)
 		pcall(InventoryChanger.paintInventory, changer)
 		pcall(InventoryChanger.paint, changer)
 	end
+	state.scrubTrade = function() WeaponSkins.scrubTrade(state) end
 	if type(originals.ceb) == "function" then
 		wrappers.ConnectEquipButtons = function(...)
 			if state.alive then pcall(InventoryChanger.bindInventory, changer) end
@@ -31971,6 +31959,7 @@ function WeaponSkins.installInventory(state)
 			end)
 		end)
 	end
+	pcall(WeaponSkins.scrubTrade, state)
 end
 
 function WeaponSkins.load(state)
@@ -51908,7 +51897,7 @@ function PulseApplication.create(environment, parent, versions)
 	local stopCameraNoclip = Movement.installCameraNoclip({environment = environment, configuration = settings,
 		defaults = defaults, section = main, player = players.LocalPlayer})
 	Movement.install({environment = environment, configuration = settings, defaults = defaults,
-		section = main, connect = connect, inputService = inputService, runService = runService, player = players.LocalPlayer})
+		section = main, connect = connect, inputService = inputService, player = players.LocalPlayer})
 	local stopAntiCoin = Movement.installAntiCoin({environment = environment, section = main, player = players.LocalPlayer,
 		workspace = workspace, storage = game:GetService("ReplicatedStorage"), window = window, translation = translation,
 		connect = connect, isAlive = function() return not window.Destroyed end})
