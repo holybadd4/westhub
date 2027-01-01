@@ -390,8 +390,7 @@ end
 local WinterDecor = {}
 
 function WinterDecor.install(environment, window)
-	-- Arctic ambience built from simple GUI lines: no Unicode snow glyphs,
-	-- so unsupported font characters cannot turn into square placeholders.
+	-- Pure GUI snow crystals. No Unicode symbols or text glyphs are used.
 	local ok, err = pcall(function()
 		local root = window and window.Root
 		local shell = window and window.Win
@@ -401,71 +400,110 @@ function WinterDecor.install(environment, window)
 		local Color3 = environment.Color3
 		local UDim2 = environment.UDim2
 		local Vector2 = environment.Vector2
-		local Enum = environment.Enum
 		local mathLib = environment.math
 		local random = mathLib.random
 		local flakes = {}
+
 		local snowColors = {
-			Color3.fromRGB(220, 244, 255),
-			Color3.fromRGB(160, 220, 255),
-			Color3.fromRGB(245, 250, 255),
+			Color3.fromRGB(235, 249, 255),
+			Color3.fromRGB(177, 225, 255),
+			Color3.fromRGB(205, 237, 255),
 		}
 
-		local function makeLine(parent, name, width, thickness, angle, x, y, color, transparency)
-			local line = Instance.new("Frame")
-			line.Name = name
-			line.AnchorPoint = Vector2.new(0.5, 0.5)
-			line.Position = UDim2.new(0.5, x or 0, 0.5, y or 0)
-			line.Size = UDim2.fromOffset(width, thickness)
-			line.Rotation = angle or 0
-			line.BackgroundColor3 = color
-			line.BackgroundTransparency = transparency or 0.15
-			line.BorderSizePixel = 0
-			line.Active = false
-			line.Parent = parent
-			return line
+		local function line(parent, name, length, thickness, angle, x, y, color, transparency)
+			local part = Instance.new("Frame")
+			part.Name = name
+			part.AnchorPoint = Vector2.new(0.5, 0.5)
+			part.Position = UDim2.new(0.5, x or 0, 0.5, y or 0)
+			part.Size = UDim2.fromOffset(length, thickness)
+			part.Rotation = angle or 0
+			part.BackgroundColor3 = color
+			part.BackgroundTransparency = transparency or 0.08
+			part.BorderSizePixel = 0
+			part.Active = false
+			part.Selectable = false
+			part.ZIndex = 2
+			part.Parent = parent
+			return part
 		end
 
-		-- Each flake is a six-arm snow crystal made from GUI strokes, not text.
-		for index = 1, 24 do
-			local color = snowColors[(index - 1) % #snowColors + 1]
+		local function makeCrystal(parent, name, size, color, transparency, zIndex)
 			local holder = Instance.new("Frame")
-			holder.Name = "WestHubSnowflake" .. index
+			holder.Name = name
 			holder.BackgroundTransparency = 1
 			holder.BorderSizePixel = 0
 			holder.AnchorPoint = Vector2.new(0.5, 0.5)
-			local size = random(13, 23)
 			holder.Size = UDim2.fromOffset(size, size)
-			holder.Position = UDim2.fromScale(random(), random())
-			holder.Rotation = random(0, 360)
-			holder.ZIndex = 2
+			holder.ZIndex = zIndex or 2
 			holder.Active = false
 			holder.Selectable = false
-			holder.Parent = root
+			holder.Parent = parent
 
-			local alpha = 0.12 + random() * 0.48
+			-- Three full diameters create six evenly spaced arms.
 			for axis = 0, 2 do
 				local angle = axis * 60
-				makeLine(holder, "MainArm" .. axis, size * 0.82, 1.4, angle, 0, 0, color, alpha)
-				for _, side in ipairs({-1, 1}) do
+				line(holder, "Arm" .. axis, size * 0.88, math.max(1.5, size * 0.055),
+					angle, 0, 0, color, transparency)
+
+				-- Two short branches on each arm, near both outer tips.
+				for _, direction in ipairs({-1, 1}) do
 					local radians = mathLib.rad(angle)
-					local radius = size * 0.22 * side
+					local radius = size * 0.25 * direction
 					local bx = mathLib.cos(radians) * radius
 					local by = mathLib.sin(radians) * radius
-					makeLine(holder, "Branch" .. axis .. "_" .. side, size * 0.25, 1.2,
-						angle + (side * 42), bx, by, color, alpha)
+					line(holder, "Branch" .. axis .. "_" .. direction,
+						size * 0.30, math.max(1.2, size * 0.042),
+						angle + direction * 45, bx, by, color, transparency)
 				end
 			end
 
+			local center = Instance.new("Frame")
+			center.Name = "CrystalCenter"
+			center.AnchorPoint = Vector2.new(0.5, 0.5)
+			center.Position = UDim2.fromScale(0.5, 0.5)
+			center.Size = UDim2.fromOffset(math.max(2, size * 0.10), math.max(2, size * 0.10))
+			center.BackgroundColor3 = color
+			center.BackgroundTransparency = transparency
+			center.BorderSizePixel = 0
+			center.ZIndex = zIndex or 2
+			center.Parent = holder
+			local round = Instance.new("UICorner")
+			round.CornerRadius = environment.UDim.new(1, 0)
+			round.Parent = center
+			return holder
+		end
+
+		-- Larger, brighter crystals so they read as snowflakes rather than pixels.
+		for index = 1, 26 do
+			local color = snowColors[(index - 1) % #snowColors + 1]
+			local size = random(22, 36)
+			local holder = makeCrystal(root, "WestHubSnowCrystal" .. index,
+				size, color, 0.06 + random() * 0.20, 2)
+
+			local x = random() * 0.96 + 0.02
+			local y = random()
+			holder.Position = UDim2.fromScale(x, y)
+
 			flakes[#flakes + 1] = {
 				object = holder,
-				x = random() * 0.96 + 0.02,
-				y = random(),
-				speed = 0.035 + random() * 0.085,
-				drift = 0.008 + random() * 0.018,
+				x = x,
+				y = y,
+				speed = 0.045 + random() * 0.075,
+				drift = 0.012 + random() * 0.020,
 				phase = random() * 6.28,
-				spin = random(-18, 18),
+				spin = random(-22, 22),
 			}
+		end
+
+		-- Four larger static crystal details replace text-based corner ornaments.
+		local cornerSpecs = {
+			{0.035, 0.075, 24}, {0.965, 0.075, 24},
+			{0.035, 0.925, 20}, {0.965, 0.925, 20},
+		}
+		for index, spec in ipairs(cornerSpecs) do
+			local crystal = makeCrystal(root, "WestHubCornerCrystal" .. index,
+				spec[3], Color3.fromRGB(190, 231, 255), 0.22, 3)
+			crystal.Position = UDim2.fromScale(spec[1], spec[2])
 		end
 
 		local runService = environment.game:GetService("RunService")
@@ -475,22 +513,24 @@ function WinterDecor.install(environment, window)
 				if snowConnection then snowConnection:Disconnect() end
 				return
 			end
+
 			for _, flake in ipairs(flakes) do
 				local object = flake.object
 				if object and object.Parent then
 					flake.y = flake.y + flake.speed * delta
 					flake.x = flake.x + mathLib.sin(flake.phase + flake.y * 5) * flake.drift * delta
+					if flake.x < -0.03 then flake.x = 1.03 end
+					if flake.x > 1.03 then flake.x = -0.03 end
 					object.Position = UDim2.fromScale(flake.x, flake.y)
 					object.Rotation = (object.Rotation + flake.spin * delta) % 360
-					if flake.y > 1.04 then
-						flake.y = -0.04
+					if flake.y > 1.05 then
+						flake.y = -0.05
 						flake.x = random() * 0.96 + 0.02
 					end
 				end
 			end
 		end)
 
-		-- Fine icy frame around the panel.
 		if shell then
 			local rim = Instance.new("UIStroke")
 			rim.Name = "WestHubArcticRim"
@@ -509,52 +549,6 @@ function WinterDecor.install(environment, window)
 			gradient.Parent = rim
 		end
 
-		-- ASCII-only decorative strings avoid missing-font square glyphs.
-		local function addGarland(name, y, text, size, transparency)
-			local garland = Instance.new("TextLabel")
-			garland.Name = name
-			garland.BackgroundTransparency = 1
-			garland.BorderSizePixel = 0
-			garland.Text = text
-			garland.TextColor3 = Color3.fromRGB(176, 225, 255)
-			garland.TextTransparency = transparency
-			garland.TextSize = size
-			garland.Font = Enum.Font.Gotham
-			garland.TextXAlignment = Enum.TextXAlignment.Center
-			garland.AnchorPoint = Vector2.new(0.5, 0.5)
-			garland.Position = UDim2.fromScale(0.5, y)
-			garland.Size = UDim2.new(0.94, 0, 0, 20)
-			garland.ZIndex = 3
-			garland.Active = false
-			garland.Parent = root
-			return garland
-		end
-		addGarland("WestHubTopIceGarland", 0.012, "*  .  +  .  *  .  +  .  *  .  +  .  *", 14, 0.34)
-		addGarland("WestHubBottomIceGarland", 0.988, "+  .  *  .  +  .  *  .  +  .  *", 12, 0.48)
-
-		local ornaments = {
-			{0.025, 0.055, "*", 23}, {0.975, 0.055, "+", 22},
-			{0.025, 0.945, "+", 19}, {0.975, 0.945, "*", 21},
-		}
-		for index, ornament in ipairs(ornaments) do
-			local label = Instance.new("TextLabel")
-			label.Name = "WestHubIceOrnament" .. index
-			label.BackgroundTransparency = 1
-			label.BorderSizePixel = 0
-			label.Text = ornament[3]
-			label.TextColor3 = Color3.fromRGB(190, 231, 255)
-			label.TextTransparency = 0.18
-			label.TextSize = ornament[4]
-			label.Font = Enum.Font.Gotham
-			label.AnchorPoint = Vector2.new(0.5, 0.5)
-			label.Position = UDim2.fromScale(ornament[1], ornament[2])
-			label.Size = UDim2.fromOffset(30, 30)
-			label.ZIndex = 4
-			label.Active = false
-			label.Selectable = false
-			label.Parent = root
-		end
-
 		local glow = Instance.new("Frame")
 		glow.Name = "WestHubAuroraGlow"
 		glow.BackgroundColor3 = Color3.fromRGB(80, 166, 255)
@@ -565,6 +559,7 @@ function WinterDecor.install(environment, window)
 		glow.ZIndex = 1
 		glow.Active = false
 		glow.Parent = root
+
 		local glowGradient = Instance.new("UIGradient")
 		glowGradient.Color = environment.ColorSequence.new({
 			environment.ColorSequenceKeypoint.new(0, Color3.fromRGB(79, 159, 255)),
@@ -573,7 +568,10 @@ function WinterDecor.install(environment, window)
 		})
 		glowGradient.Parent = glow
 	end)
-	if not ok and environment.warn then environment.warn("West Hub winter decoration: " .. tostring(err)) end
+
+	if not ok and environment.warn then
+		environment.warn("West Hub winter decoration: " .. tostring(err))
+	end
 end
 
 local westWindow = {}
