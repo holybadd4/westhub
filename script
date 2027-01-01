@@ -390,7 +390,8 @@ end
 local WinterDecor = {}
 
 function WinterDecor.install(environment, window)
-	-- Arctic ambience: lightweight falling snow plus restrained frost ornaments.
+	-- Arctic ambience built from simple GUI lines: no Unicode snow glyphs,
+	-- so unsupported font characters cannot turn into square placeholders.
 	local ok, err = pcall(function()
 		local root = window and window.Root
 		local shell = window and window.Win
@@ -404,35 +405,60 @@ function WinterDecor.install(environment, window)
 		local mathLib = environment.math
 		local random = mathLib.random
 		local flakes = {}
-		local snowGlyphs = {"❄", "❅", "❆", "✧", "·", "❉"}
 		local snowColors = {
 			Color3.fromRGB(220, 244, 255),
 			Color3.fromRGB(160, 220, 255),
 			Color3.fromRGB(245, 250, 255),
 		}
 
-		-- A subtle snowfall layer. Positions are updated on RenderStepped so
-		-- every flake falls continuously instead of merely pulsing in place.
-		for index = 1, 34 do
-			local label = Instance.new("TextLabel")
-			label.Name = "WestHubSnowflake" .. index
-			label.BackgroundTransparency = 1
-			label.BorderSizePixel = 0
-			label.Text = snowGlyphs[(index - 1) % #snowGlyphs + 1]
-			label.TextColor3 = snowColors[(index - 1) % #snowColors + 1]
-			label.TextTransparency = 0.22 + random() * 0.48
-			label.TextSize = 9 + random(0, 13)
-			label.Font = Enum.Font.Gotham
-			label.AnchorPoint = Vector2.new(0.5, 0.5)
-			label.Size = UDim2.fromOffset(22, 22)
-			label.Position = UDim2.fromScale(random(), random())
-			label.Rotation = random(0, 360)
-			label.ZIndex = 2
-			label.Active = false
-			label.Selectable = false
-			label.Parent = root
+		local function makeLine(parent, name, width, thickness, angle, x, y, color, transparency)
+			local line = Instance.new("Frame")
+			line.Name = name
+			line.AnchorPoint = Vector2.new(0.5, 0.5)
+			line.Position = UDim2.new(0.5, x or 0, 0.5, y or 0)
+			line.Size = UDim2.fromOffset(width, thickness)
+			line.Rotation = angle or 0
+			line.BackgroundColor3 = color
+			line.BackgroundTransparency = transparency or 0.15
+			line.BorderSizePixel = 0
+			line.Active = false
+			line.Parent = parent
+			return line
+		end
+
+		-- Each flake is a six-arm snow crystal made from GUI strokes, not text.
+		for index = 1, 24 do
+			local color = snowColors[(index - 1) % #snowColors + 1]
+			local holder = Instance.new("Frame")
+			holder.Name = "WestHubSnowflake" .. index
+			holder.BackgroundTransparency = 1
+			holder.BorderSizePixel = 0
+			holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			local size = random(13, 23)
+			holder.Size = UDim2.fromOffset(size, size)
+			holder.Position = UDim2.fromScale(random(), random())
+			holder.Rotation = random(0, 360)
+			holder.ZIndex = 2
+			holder.Active = false
+			holder.Selectable = false
+			holder.Parent = root
+
+			local alpha = 0.12 + random() * 0.48
+			for axis = 0, 2 do
+				local angle = axis * 60
+				makeLine(holder, "MainArm" .. axis, size * 0.82, 1.4, angle, 0, 0, color, alpha)
+				for _, side in ipairs({-1, 1}) do
+					local radians = mathLib.rad(angle)
+					local radius = size * 0.22 * side
+					local bx = mathLib.cos(radians) * radius
+					local by = mathLib.sin(radians) * radius
+					makeLine(holder, "Branch" .. axis .. "_" .. side, size * 0.25, 1.2,
+						angle + (side * 42), bx, by, color, alpha)
+				end
+			end
+
 			flakes[#flakes + 1] = {
-				object = label,
+				object = holder,
 				x = random() * 0.96 + 0.02,
 				y = random(),
 				speed = 0.035 + random() * 0.085,
@@ -483,7 +509,7 @@ function WinterDecor.install(environment, window)
 			gradient.Parent = rim
 		end
 
-		-- Delicate winter garlands along the upper and lower edges.
+		-- ASCII-only decorative strings avoid missing-font square glyphs.
 		local function addGarland(name, y, text, size, transparency)
 			local garland = Instance.new("TextLabel")
 			garland.Name = name
@@ -503,13 +529,12 @@ function WinterDecor.install(environment, window)
 			garland.Parent = root
 			return garland
 		end
-		addGarland("WestHubTopIceGarland", 0.012, "✦  ·  ❄  ·  ✧  ·  ❄  ·  ✦  ·  ❄  ·  ✧  ·  ❄  ·  ✦", 14, 0.34)
-		addGarland("WestHubBottomIceGarland", 0.988, "❅  ·  ✧  ·  ❄  ·  ✦  ·  ❄  ·  ✧  ·  ❅", 12, 0.48)
+		addGarland("WestHubTopIceGarland", 0.012, "*  .  +  .  *  .  +  .  *  .  +  .  *", 14, 0.34)
+		addGarland("WestHubBottomIceGarland", 0.988, "+  .  *  .  +  .  *  .  +  .  *", 12, 0.48)
 
-		-- Small frosted ornaments in the corners, kept outside the main controls.
 		local ornaments = {
-			{0.025, 0.055, "✧", 23}, {0.975, 0.055, "❄", 22},
-			{0.025, 0.945, "❅", 19}, {0.975, 0.945, "✦", 21},
+			{0.025, 0.055, "*", 23}, {0.975, 0.055, "+", 22},
+			{0.025, 0.945, "+", 19}, {0.975, 0.945, "*", 21},
 		}
 		for index, ornament in ipairs(ornaments) do
 			local label = Instance.new("TextLabel")
@@ -530,7 +555,6 @@ function WinterDecor.install(environment, window)
 			label.Parent = root
 		end
 
-		-- A faint aurora glow behind the panel content, without blocking input.
 		local glow = Instance.new("Frame")
 		glow.Name = "WestHubAuroraGlow"
 		glow.BackgroundColor3 = Color3.fromRGB(80, 166, 255)
@@ -566,7 +590,7 @@ function westWindow.create(environment, nova, layout, parent)
 	end
 
 	local window = nova:CreateWindow({
-		Title = "West Hub", Subtitle = "❄ WINTER EDITION  •  Murder Mystery 2", Footer = "FROST / 2027", Initial = "W",
+		Title = "West Hub", Subtitle = "ARCTIC WINTER EDITION  |  Murder Mystery 2", Footer = "FROST / 2027", Initial = "W",
 		GuiName = "WestMM2Hub", Parent = parent, Logo = logoAsset,
 		LogoGlow = environment.Color3.fromRGB(105, 207, 255), Accent = environment.Color3.fromRGB(116, 207, 255),
 		Size = environment.Vector2.new(812, 584), Key = environment.Enum.KeyCode.LeftControl,
